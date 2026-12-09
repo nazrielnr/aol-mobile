@@ -43,6 +43,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,15 +87,32 @@ import com.aol.moneytracker.util.CurrencyFormatter
 import com.aol.moneytracker.util.DateFormatter
 import com.aol.moneytracker.util.LanguageManager
 import java.util.Calendar
-import kotlin.math.abs
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.TextStyle
 
-private data class DayTransactionSummary(
+internal data class DayTransactionSummary(
     val hasIncome: Boolean,
     val hasExpense: Boolean,
     val totalExpense: Long,
     val totalIncome: Long,
     val count: Int
 )
+
+internal fun DayTransactionSummary.include(transaction: Transaction): DayTransactionSummary {
+    val isTransfer = transaction.isTransfer
+    return copy(
+        hasIncome = hasIncome || (!isTransfer && transaction.type == TransactionType.INCOME),
+        hasExpense = hasExpense || (!isTransfer && transaction.type == TransactionType.EXPENSE),
+        totalExpense = totalExpense + if (!isTransfer && transaction.type == TransactionType.EXPENSE) {
+            transaction.amount
+        } else 0L,
+        totalIncome = totalIncome + if (!isTransfer && transaction.type == TransactionType.INCOME) {
+            transaction.amount
+        } else 0L,
+        count = count + 1
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,13 +133,19 @@ fun ActivityScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedTypeFilter by remember { mutableStateOf<TransactionType?>(null) } // null = All
     var selectedDay by remember { mutableStateOf<Int?>(null) } // null = All Days (1..31)
+    LaunchedEffect(selectedMonth) {
+        selectedDay = null
+    }
 
     var selectedTransactionForDetail by remember { mutableStateOf<Transaction?>(null) }
     var transactionToDelete by remember { mutableStateOf<Transaction?>(null) }
     val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val allPeriodsText = stringResource(R.string.period_all)
-    val defaultOctName = stringResource(R.string.month_october)
+    val currentYearMonth = YearMonth.now(ZoneId.systemDefault())
+    val fallbackMonthName = currentYearMonth.month
+        .getDisplayName(TextStyle.FULL, LanguageManager.getActiveLocale())
+        .replaceFirstChar { it.titlecase(LanguageManager.getActiveLocale()) }
 
     // Close expanded search bar on back press; when collapsed, let Android OS Predictive Back API handle directly
     BackHandler(enabled = isSearchExpanded) {
@@ -130,10 +154,21 @@ fun ActivityScreen(
     }
 
     // Parse Month and Year from selectedMonth (supports both Indonesian & English month names)
-    val (daysInMonth, leadingEmptySlots, monthInt, yearVal, monthName) = remember(selectedMonth, defaultOctName) {
+    val (daysInMonth, leadingEmptySlots, monthInt, yearVal, monthName) = remember(
+        selectedMonth,
+        fallbackMonthName,
+        currentYearMonth
+    ) {
         val parts = selectedMonth.split(" ")
-        val mName = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: defaultOctName
-        val yVal = parts.getOrNull(1)?.toIntOrNull() ?: 2026
+        val parsedName = parts.getOrNull(0)?.lowercase()
+        val mName = parsedName?.takeIf {
+            it in setOf(
+                "januari", "january", "februari", "february", "maret", "march", "april",
+                "mei", "may", "juni", "june", "juli", "july", "agustus", "august",
+                "september", "oktober", "october", "november", "desember", "december"
+            )
+        } ?: fallbackMonthName
+        val yVal = parts.getOrNull(1)?.toIntOrNull() ?: currentYearMonth.year
 
         val mInt = when (mName.lowercase()) {
             "januari", "january" -> Calendar.JANUARY
@@ -148,7 +183,7 @@ fun ActivityScreen(
             "oktober", "october" -> Calendar.OCTOBER
             "november" -> Calendar.NOVEMBER
             "desember", "december" -> Calendar.DECEMBER
-            else -> Calendar.OCTOBER
+            else -> currentYearMonth.monthValue - 1
         }
 
         val cal = Calendar.getInstance().apply {
@@ -171,22 +206,18 @@ fun ActivityScreen(
     }
 
     // Map day to transaction summary (income/expense indicator dots on calendar)
-    val dayTxSummaryMap = remember(uiState.transactions, selectedMonth, allPeriodsText, yearVal, monthInt) {
+    val dayTxSummaryMap = remember(uiState.allTransactions, selectedMonth, allPeriodsText, yearVal, monthInt) {
+        if (selectedMonth == allPeriodsText) return@remember emptyMap()
         val map = mutableMapOf<Int, DayTransactionSummary>()
         val cal = Calendar.getInstance()
-        uiState.transactions.forEach { tx ->
+        uiState.allTransactions.forEach { tx ->
             cal.timeInMillis = tx.dateMillis
             val txYear = cal.get(Calendar.YEAR)
             val txMonth = cal.get(Calendar.MONTH)
             if (selectedMonth == allPeriodsText || (txYear == yearVal && txMonth == monthInt)) {
                 val d = cal.get(Calendar.DAY_OF_MONTH)
-                val existing = map[d]
-                val hasInc = existing?.hasIncome == true || tx.type == TransactionType.INCOME
-                val hasExp = existing?.hasExpense == true || tx.type == TransactionType.EXPENSE
-                val expTot = (existing?.totalExpense ?: 0L) + if (tx.type == TransactionType.EXPENSE) tx.amount else 0L
-                val incTot = (existing?.totalIncome ?: 0L) + if (tx.type == TransactionType.INCOME) tx.amount else 0L
-                val cnt = (existing?.count ?: 0) + 1
-                map[d] = DayTransactionSummary(hasInc, hasExp, expTot, incTot, cnt)
+                val existing = map[d] ?: DayTransactionSummary(false, false, 0L, 0L, 0)
+                map[d] = existing.include(tx)
             }
         }
         map
@@ -194,7 +225,7 @@ fun ActivityScreen(
 
     // Base transactions filtered by search, month, and day (used for summary card totals so they never zero out)
     val baseTransactions = remember(
-        uiState.transactions,
+        uiState.allTransactions,
         searchQuery,
         selectedDay,
         selectedMonth,
@@ -204,7 +235,7 @@ fun ActivityScreen(
         currentLanguage
     ) {
         val cal = Calendar.getInstance()
-        uiState.transactions.filter { tx ->
+        uiState.allTransactions.filter { tx ->
             cal.timeInMillis = tx.dateMillis
             val txYear = cal.get(Calendar.YEAR)
             val txMonth = cal.get(Calendar.MONTH)
@@ -235,7 +266,7 @@ fun ActivityScreen(
     }
 
     val totalIncome = remember(baseTransactions) {
-        baseTransactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
+        baseTransactions.filter { it.type == TransactionType.INCOME && !it.isTransfer }.sumOf { it.amount }
     }
     val totalExpense = remember(baseTransactions) {
         baseTransactions.filter {
@@ -247,14 +278,17 @@ fun ActivityScreen(
     val filteredTransactions = remember(baseTransactions, selectedTypeFilter) {
         if (selectedTypeFilter == null) {
             baseTransactions
+        } else if (selectedTypeFilter == TransactionType.EXPENSE) {
+            baseTransactions.filter { it.type == TransactionType.EXPENSE && !it.isTransfer }
         } else {
-            baseTransactions.filter { it.type == selectedTypeFilter }
+            baseTransactions.filter { it.type == selectedTypeFilter && !it.isTransfer }
         }
     }
 
-    // Group by date (recomputes when language switches so date headers update immediately)
-    val groupedTransactions: Map<String, List<Transaction>> = remember(filteredTransactions, currentLanguage) {
-        filteredTransactions.groupBy { DateFormatter.formatDateGroup(it.dateMillis) }
+    // Grouping is based on transaction time in the device timezone and only
+    // recomputes when the filtered ledger rows change.
+    val groupedTransactions = remember(filteredTransactions) {
+        ActivityTransactionGrouping.group(filteredTransactions)
     }
 
     val totalSlots = leadingEmptySlots + daysInMonth
@@ -287,7 +321,7 @@ fun ActivityScreen(
             )
         ) {
             // A. REAL MONTH CALENDAR GRID (CLEAN: No redundant titles/instructions)
-            item(key = "calendar_card") {
+            if (selectedMonth != allPeriodsText) item(key = "calendar_card") {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -441,7 +475,16 @@ fun ActivityScreen(
             }
 
             // D. TRANSACTION LIST (With Borders & Dividers matching HomeScreen)
-            if (filteredTransactions.isEmpty()) {
+            if (uiState.isLoading) {
+                item(key = "loading_state") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
+            } else if (filteredTransactions.isEmpty()) {
                 item(key = "empty_state") {
                     Spacer(modifier = Modifier.height(32.dp))
                     val emptyMessage = when {
@@ -461,13 +504,7 @@ fun ActivityScreen(
             } else {
                 if (selectedDay != null) {
                     // Single day selected
-                    val dayTotal = filteredTransactions.sumOf {
-                        when {
-                            it.categoryId.equals("transfer", ignoreCase = true) -> 0L
-                            it.type == TransactionType.EXPENSE -> -it.amount
-                            else -> it.amount
-                        }
-                    }
+                    val dayGroup = groupedTransactions.firstOrNull()
 
                     item(key = "header_single_day_$selectedDay") {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -500,15 +537,7 @@ fun ActivityScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
 
-                                val formattedDayTotal = CurrencyFormatter.formatRupiah(abs(dayTotal))
-                                Text(
-                                    text = stringResource(R.string.home_daily_total_format, formattedDayTotal),
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                dayGroup?.let { DailyTotals(it.totalIncome, it.totalExpense) }
                             }
                         }
                     }
@@ -524,14 +553,9 @@ fun ActivityScreen(
                     }
                 } else {
                     // Grouped by date with HorizontalDivider between sections (Same as HomeScreen)
-                    groupedTransactions.entries.forEach { (dateGroup, transactionsInGroup) ->
-                        val dayTotal = transactionsInGroup.sumOf {
-                            when {
-                                it.categoryId.equals("transfer", ignoreCase = true) -> 0L
-                                it.type == TransactionType.EXPENSE -> -it.amount
-                                else -> it.amount
-                            }
-                        }
+                    groupedTransactions.forEach { group ->
+                        val transactionsInGroup = group.transactions
+                        val dateGroup = DateFormatter.formatDateGroup(transactionsInGroup.first().dateMillis)
 
                         item(key = "header_$dateGroup") {
                             Column(modifier = Modifier.fillMaxWidth()) {
@@ -560,15 +584,7 @@ fun ActivityScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
 
-                                    val formattedDayTotal = CurrencyFormatter.formatRupiah(abs(dayTotal))
-                                    Text(
-                                        text = stringResource(R.string.home_daily_total_format, formattedDayTotal),
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
+                                    DailyTotals(group.totalIncome, group.totalExpense)
                                 }
                             }
                         }
@@ -645,7 +661,6 @@ fun ActivityScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        com.aol.moneytracker.presentation.screens.wallet.WalletStateHolder.revertTransactionEffect(context, tx)
                         viewModel.deleteTransaction(tx.id)
                         transactionToDelete = null
                     }
@@ -658,6 +673,25 @@ fun ActivityScreen(
                     Text(stringResource(R.string.action_cancel))
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun DailyTotals(totalIncome: Long, totalExpense: Long) {
+    Column(
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = "${stringResource(R.string.type_income)} ${CurrencyFormatter.formatRupiah(totalIncome)}",
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.sp),
+            color = MoneyTrackerTheme.colors.income
+        )
+        Text(
+            text = "${stringResource(R.string.type_expense)} ${CurrencyFormatter.formatRupiah(totalExpense)}",
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.sp),
+            color = MaterialTheme.colorScheme.error
         )
     }
 }

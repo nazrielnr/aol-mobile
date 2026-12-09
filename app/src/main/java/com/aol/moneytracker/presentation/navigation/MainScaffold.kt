@@ -60,9 +60,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -104,8 +104,12 @@ import com.aol.moneytracker.presentation.screens.wallet.bankWithCustomBracket
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
 import com.aol.moneytracker.util.AppLanguage
 import com.aol.moneytracker.util.LanguageManager
+import com.aol.moneytracker.util.MonthPeriodOption
+import com.aol.moneytracker.util.MonthPeriodOptions
 import com.aol.moneytracker.util.VoiceParser
 import kotlinx.coroutines.launch
+import java.time.YearMonth
+import java.time.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -143,18 +147,27 @@ fun MainScaffold(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
-    val months = listOf(
-        stringResource(R.string.month_aug_2026),
-        stringResource(R.string.month_sep_2026),
-        stringResource(R.string.month_oct_2026),
-        stringResource(R.string.month_nov_2026),
-        stringResource(R.string.period_all)
+    val currentLanguage by LanguageManager.currentLanguage.collectAsState()
+    val currentYearMonth = YearMonth.now(ZoneId.systemDefault())
+    val monthOptions = remember(currentLanguage, currentYearMonth) {
+        MonthPeriodOptions.recentMonths(
+            current = currentYearMonth,
+            count = 12,
+            locale = currentLanguage.locale
+        )
+    }
+    val allPeriodsOption = MonthPeriodOption(
+        key = MonthPeriodOptions.ALL_PERIODS_KEY,
+        label = stringResource(R.string.period_all)
     )
-    var selectedMonthIndex by remember { mutableIntStateOf(2) }
-    val selectedMonth = months.getOrElse(selectedMonthIndex) { months[2] }
+    val periodOptions = monthOptions + allPeriodsOption
+    val months = periodOptions.map { it.label }
+    var selectedMonthKey by remember { mutableStateOf(MonthPeriodOptions.ALL_PERIODS_KEY) }
+    val selectedMonth = periodOptions.firstOrNull { it.key == selectedMonthKey }?.label
+        ?: allPeriodsOption.label
     val onMonthSelected: (String) -> Unit = { chosen ->
-        val idx = months.indexOf(chosen)
-        if (idx >= 0) selectedMonthIndex = idx
+        selectedMonthKey = periodOptions.firstOrNull { it.label == chosen }?.key
+            ?: MonthPeriodOptions.ALL_PERIODS_KEY
     }
 
     fun triggerOption(index: Int) {
@@ -163,10 +176,18 @@ fun MainScaffold(
                 isVoicePopupOpen = true
             }
             1 -> {
-                ReceiptCameraActivity.start(context)
+                if (WalletStateHolder.wallets.isEmpty()) {
+                    com.aol.moneytracker.AddWalletActivity.start(context)
+                } else {
+                    ReceiptCameraActivity.start(context)
+                }
             }
             2 -> {
-                com.aol.moneytracker.AddTransactionActivity.startCreate(context = context)
+                if (WalletStateHolder.wallets.isEmpty()) {
+                    com.aol.moneytracker.AddWalletActivity.start(context)
+                } else {
+                    com.aol.moneytracker.AddTransactionActivity.startCreate(context = context)
+                }
             }
         }
     }
@@ -509,12 +530,21 @@ fun MainScaffold(
                             initialNote = confirmedTx.note
                         )
                     } else {
-                        WalletStateHolder.applyTransactionEffect(context, confirmedTx)
-                        homeViewModel.addTransaction(confirmedTx)
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar(
-                                context.getString(R.string.snackbar_transaction_saved, confirmedTx.title)
-                            )
+                        homeViewModel.addTransaction(confirmedTx) { success ->
+                            if (success) {
+                                WalletStateHolder.applyTransactionEffect(context, confirmedTx)
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        context.getString(R.string.snackbar_transaction_saved, confirmedTx.title)
+                                    )
+                                }
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    R.string.error_transaction_save_failed,
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         }
                     }
                 }
@@ -532,13 +562,23 @@ fun MainScaffold(
             initialCategoryId = initialCategoryId,
             onDismiss = { isAddSheetVisible = false },
             onSave = { newTransaction ->
-                homeViewModel.addTransaction(newTransaction)
-                coroutineScope.launch {
-                    sheetState.hide()
-                    isAddSheetVisible = false
-                    snackbarHostState.showSnackbar(
-                        context.getString(R.string.snackbar_transaction_saved, newTransaction.title)
-                    )
+                homeViewModel.addTransaction(newTransaction) { success ->
+                    if (success) {
+                        WalletStateHolder.applyTransactionEffect(context, newTransaction)
+                        coroutineScope.launch {
+                            sheetState.hide()
+                            isAddSheetVisible = false
+                            snackbarHostState.showSnackbar(
+                                context.getString(R.string.snackbar_transaction_saved, newTransaction.title)
+                            )
+                        }
+                    } else {
+                        Toast.makeText(
+                            context,
+                            R.string.error_transaction_save_failed,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
         )

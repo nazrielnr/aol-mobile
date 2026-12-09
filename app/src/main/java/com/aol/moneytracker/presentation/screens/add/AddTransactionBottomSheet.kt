@@ -59,6 +59,7 @@ import com.aol.moneytracker.domain.model.TransactionType
 import com.aol.moneytracker.presentation.components.CategorySelector
 import com.aol.moneytracker.presentation.components.SegmentedTypeSwitch
 import com.aol.moneytracker.presentation.components.StandardModalBottomSheet
+import com.aol.moneytracker.presentation.screens.wallet.WalletStateHolder
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
 import com.aol.moneytracker.util.CurrencyFormatter
 
@@ -125,6 +126,7 @@ fun AddTransactionBottomSheet(
                 Button(
                     onClick = {
                         if (isValid) {
+                            WalletStateHolder.ensureInitialized(context)
                             val selectedCat = Category.findCategory(selectedCategoryId, type)
                             val transaction = Transaction(
                                 title = title.trim(),
@@ -133,7 +135,8 @@ fun AddTransactionBottomSheet(
                                 categoryId = selectedCategoryId,
                                 categoryName = context.getString(selectedCat.nameRes),
                                 dateMillis = System.currentTimeMillis(),
-                                note = note.trim()
+                                note = note.trim(),
+                                walletId = WalletStateHolder.wallets.firstOrNull()?.id
                             )
                             dismiss { onSave(transaction) }
                         }

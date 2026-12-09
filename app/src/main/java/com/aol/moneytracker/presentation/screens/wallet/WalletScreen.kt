@@ -30,12 +30,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Category
@@ -81,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import android.content.Context
 import com.aol.moneytracker.AddWalletActivity
+import com.aol.moneytracker.MoneyTrackerApp
 import com.aol.moneytracker.R
 import com.aol.moneytracker.TransferWalletActivity
 import com.aol.moneytracker.presentation.components.FinCategory
@@ -93,7 +90,14 @@ import com.aol.moneytracker.presentation.components.FinLogoSquircleBadge
 import com.aol.moneytracker.presentation.components.StandardModalBottomSheet
 import com.aol.moneytracker.presentation.components.TopFadeScrim
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
+import com.aol.moneytracker.domain.model.Wallet
+import com.aol.moneytracker.domain.model.WalletWithBalance
 import com.aol.moneytracker.util.CurrencyFormatter
+import com.aol.moneytracker.util.ThemeManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 data class WalletItem(
     val id: String,
@@ -112,155 +116,143 @@ data class WalletItem(
     val isBalanceHidden: Boolean = false
 )
 
+fun WalletWithBalance.toWalletItem(context: Context): WalletItem {
+    val institution = FinLogoMapping.resolveInstitution(wallet.providerKey)
+    return WalletItem(
+        id = wallet.id,
+        nameRes = defaultNameResFor(wallet.providerKey),
+        accountNumberRes = defaultAccountNumberResFor(wallet.providerKey),
+        balance = balance,
+        typeRes = institution.category.labelRes,
+        gradientColors = FinLogoMapping.resolveCardGradient(
+            context,
+            wallet.providerKey,
+            ThemeManager.isDarkMode.value
+        ),
+        icon = institution.fallbackIcon,
+        providerKey = wallet.providerKey,
+        customName = wallet.customName,
+        customType = wallet.customType,
+        customAccountNumber = wallet.customAccountNumber,
+        showCategoryOnCard = wallet.showCategoryOnCard,
+        showAccountNumberOnCard = wallet.showAccountNumberOnCard,
+        isBalanceHidden = wallet.isBalanceHidden
+    )
+}
+
+/**
+ * Converts the UI model back into the persisted model. `balance` is the user's
+ * desired *current* balance; the repository turns it into an opening-balance
+ * adjustment when editing.
+ */
+fun WalletItem.toDomainWallet(): Wallet = Wallet(
+    id = id,
+    providerKey = providerKey,
+    customName = customName,
+    customType = customType,
+    customAccountNumber = customAccountNumber,
+    openingBalance = balance,
+    showCategoryOnCard = showCategoryOnCard,
+    showAccountNumberOnCard = showAccountNumberOnCard,
+    isBalanceHidden = isBalanceHidden,
+    sortOrder = 0,
+    createdAt = 0L
+)
+
+private fun defaultNameResFor(providerKey: String): Int = when (providerKey.trim().lowercase()) {
+    "bca" -> R.string.wallet_bca_name
+    "mandiri" -> R.string.wallet_mandiri_name
+    "gopay" -> R.string.wallet_gopay_name
+    "cash", "tunai" -> R.string.wallet_cash_name
+    else -> R.string.wallet_bca_name
+}
+
+private fun defaultAccountNumberResFor(providerKey: String): Int =
+    when (providerKey.trim().lowercase()) {
+        "mandiri" -> R.string.wallet_mandiri_number
+        "gopay" -> R.string.wallet_gopay_number
+        "cash", "tunai" -> R.string.wallet_cash_number
+        else -> R.string.wallet_bca_number
+    }
+
 object WalletStateHolder {
+    /**
+     * Observable list kept for the existing Compose UI. It is populated from
+     * Room and refreshed by [WalletRepository] flows; it is never the source of
+     * truth for balances.
+     */
     val wallets = mutableStateListOf<WalletItem>()
     private var initialized = false
 
+    @Synchronized
     fun ensureInitialized(context: Context) {
-        if (!initialized) {
-            initialized = true
-            wallets.addAll(
-                listOf(
-                    WalletItem(
-                        id = "bca",
-                        providerKey = "bca",
-                        nameRes = R.string.wallet_bca_name,
-                        accountNumberRes = R.string.wallet_bca_number,
-                        balance = 14500000L,
-                        typeRes = R.string.wallet_bca_type,
-                        customType = "Rekening Utama",
-                        gradientColors = FinLogoMapping.resolveCardGradient(context, "bca", false),
-                        icon = Icons.Default.AccountBalance
-                    ),
-                    WalletItem(
-                        id = "mandiri",
-                        providerKey = "mandiri",
-                        nameRes = R.string.wallet_mandiri_name,
-                        accountNumberRes = R.string.wallet_mandiri_number,
-                        balance = 8250000L,
-                        typeRes = R.string.wallet_mandiri_type,
-                        customType = "Tabungan",
-                        gradientColors = FinLogoMapping.resolveCardGradient(context, "mandiri", false),
-                        icon = Icons.Default.CreditCard
-                    ),
-                    WalletItem(
-                        id = "gopay",
-                        providerKey = "gopay",
-                        nameRes = R.string.wallet_gopay_name,
-                        accountNumberRes = R.string.wallet_gopay_number,
-                        balance = 1450000L,
-                        typeRes = R.string.wallet_gopay_type,
-                        customType = "Kebutuhan Harian",
-                        gradientColors = FinLogoMapping.resolveCardGradient(context, "gopay", false),
-                        icon = Icons.Default.Payments
-                    ),
-                    WalletItem(
-                        id = "cash",
-                        providerKey = "cash",
-                        nameRes = R.string.wallet_cash_name,
-                        accountNumberRes = R.string.wallet_cash_number,
-                        balance = 650000L,
-                        typeRes = R.string.wallet_cash_type,
-                        customType = "Pegangan Harian",
-                        gradientColors = FinLogoMapping.resolveCardGradient(context, "cash", false),
-                        icon = Icons.Default.AccountBalanceWallet
-                    )
-                )
-            )
+        if (initialized) return
+        initialized = true
+
+        val app = context.applicationContext as? MoneyTrackerApp
+        if (app == null) return
+
+        // One synchronous load so every existing screen can keep reading
+        // `wallets` during composition. Subsequent changes arrive as a Flow.
+        val loaded = runBlocking(Dispatchers.IO) {
+            runCatching {
+                app.walletRepository.ensureDefaultWallets()
+                app.walletRepository.getWalletsWithBalance()
+            }.getOrDefault(emptyList())
         }
-    }
 
-    fun addWallet(newWallet: WalletItem) {
-        wallets.add(newWallet)
-    }
+        wallets.clear()
+        wallets.addAll(loaded.map { it.toWalletItem(context) })
 
-    fun updateWallet(updatedWallet: WalletItem) {
-        val index = wallets.indexOfFirst { it.id == updatedWallet.id }
-        if (index != -1) {
-            wallets[index] = updatedWallet
-        }
-    }
-
-    fun toggleBalanceVisibility(walletId: String) {
-        val index = wallets.indexOfFirst { it.id == walletId }
-        if (index != -1) {
-            val current = wallets[index]
-            wallets[index] = current.copy(isBalanceHidden = !current.isBalanceHidden)
-        }
-    }
-
-    fun transferBalance(fromId: String, toId: String, amount: Long) {
-        if (fromId == toId || amount <= 0L) return
-        val fromIdx = wallets.indexOfFirst { it.id == fromId }
-        val toIdx = wallets.indexOfFirst { it.id == toId }
-        if (fromIdx != -1 && toIdx != -1) {
-            val fromWallet = wallets[fromIdx]
-            val toWallet = wallets[toIdx]
-            if (fromWallet.balance >= amount) {
-                wallets[fromIdx] = fromWallet.copy(balance = fromWallet.balance - amount)
-                wallets[toIdx] = toWallet.copy(balance = toWallet.balance + amount)
+        app.applicationScope.launch {
+            app.walletRepository.observeWalletsWithBalance().collect { list ->
+                wallets.clear()
+                wallets.addAll(list.map { it.toWalletItem(context) })
             }
         }
     }
 
-    fun adjustWalletBalance(walletId: String, delta: Long) {
-        val idx = wallets.indexOfFirst { it.id == walletId }
-        if (idx != -1) {
-            val current = wallets[idx]
-            wallets[idx] = current.copy(balance = (current.balance + delta).coerceAtLeast(0L))
-        }
-    }
-
-    fun applyTransactionEffect(context: Context, transaction: com.aol.moneytracker.domain.model.Transaction) {
+    fun toggleBalanceVisibility(context: Context, walletId: String) {
         ensureInitialized(context)
-        if (transaction.categoryId.equals("transfer", ignoreCase = true)) {
-            val info = TransactionWalletMeta.resolveTransfer(context, transaction)
-            adjustWalletBalance(info.fromWalletId, -transaction.amount)
-            adjustWalletBalance(info.toWalletId, +transaction.amount)
-        } else {
-            val info = TransactionWalletMeta.resolveNormal(context, transaction)
-            val delta = if (transaction.type == com.aol.moneytracker.domain.model.TransactionType.INCOME) {
-                +transaction.amount
-            } else {
-                -transaction.amount
-            }
-            adjustWalletBalance(info.walletId, delta)
+        val index = wallets.indexOfFirst { it.id == walletId }
+        if (index == -1) return
+        val nextHidden = !wallets[index].isBalanceHidden
+        wallets[index] = wallets[index].copy(isBalanceHidden = nextHidden)
+
+        val app = context.applicationContext as? MoneyTrackerApp ?: return
+        app.applicationScope.launch {
+            runCatching { app.walletRepository.setBalanceHidden(walletId, nextHidden) }
         }
+    }
+
+    /**
+     * Validation-only transfer check. The ledger row written afterwards is what
+     * actually moves the balances, so there is no in-memory mutation here.
+     */
+    fun canTransfer(fromId: String, toId: String, amount: Long): Boolean {
+        if (!WalletTransferPolicy.hasDistinctWallets(fromId, toId)) return false
+        val fromWallet = wallets.firstOrNull { it.id == fromId } ?: return false
+        val toWallet = wallets.firstOrNull { it.id == toId } ?: return false
+        return WalletTransferPolicy.apply(
+            fromBalance = fromWallet.balance,
+            toBalance = toWallet.balance,
+            amount = amount
+        ).success
+    }
+
+    /**
+     * Balances are derived from the ledger, so recording a transaction in Room
+     * is enough. This hook now only keeps the notification feed in sync.
+     */
+    fun applyTransactionEffect(
+        context: Context,
+        transaction: com.aol.moneytracker.domain.model.Transaction
+    ) {
+        ensureInitialized(context)
         com.aol.moneytracker.presentation.screens.notification.NotificationStateHolder.onTransactionRecorded(
             context = context,
             transaction = transaction
         )
-    }
-
-    fun revertTransactionEffect(context: Context, transaction: com.aol.moneytracker.domain.model.Transaction) {
-        ensureInitialized(context)
-        if (transaction.categoryId.equals("transfer", ignoreCase = true)) {
-            val info = TransactionWalletMeta.resolveTransfer(context, transaction)
-            adjustWalletBalance(info.fromWalletId, +transaction.amount)
-            adjustWalletBalance(info.toWalletId, -transaction.amount)
-        } else {
-            val info = TransactionWalletMeta.resolveNormal(context, transaction)
-            val delta = if (transaction.type == com.aol.moneytracker.domain.model.TransactionType.INCOME) {
-                -transaction.amount
-            } else {
-                +transaction.amount
-            }
-            adjustWalletBalance(info.walletId, delta)
-        }
-    }
-
-    fun updateTransactionEffect(
-        context: Context,
-        oldTransaction: com.aol.moneytracker.domain.model.Transaction,
-        newTransaction: com.aol.moneytracker.domain.model.Transaction
-    ) {
-        revertTransactionEffect(context, oldTransaction)
-        applyTransactionEffect(context, newTransaction)
-    }
-
-    fun deleteWallet(walletId: String) {
-        if (wallets.size <= 1) return
-        wallets.removeAll { it.id == walletId }
     }
 }
 
@@ -317,6 +309,39 @@ fun WalletScreen(
                 }
             }
 
+            if (wallets.isEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 28.dp, vertical = 56.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AccountBalance,
+                            contentDescription = null,
+                            modifier = Modifier.size(44.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Belum ada rekening",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Tambahkan rekening atau dompet pertama untuk mulai mencatat keuanganmu.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(onClick = { AddWalletActivity.start(context) }) {
+                            Icon(Icons.Default.Add, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Tambah rekening")
+                        }
+                    }
+                }
+            } else {
             // Wallet Horizontal Cards Carousel
             item {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -329,7 +354,7 @@ fun WalletScreen(
                             wallet = wallet,
                             onClick = { AddWalletActivity.startEdit(context, wallet.id) },
                             onToggleBalanceVisibility = {
-                                WalletStateHolder.toggleBalanceVisibility(wallet.id)
+                                WalletStateHolder.toggleBalanceVisibility(context, wallet.id)
                             }
                         )
                     }
@@ -492,6 +517,7 @@ fun WalletScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

@@ -1,11 +1,19 @@
 package com.aol.moneytracker.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.aol.moneytracker.domain.model.Transaction
 import com.aol.moneytracker.domain.model.TransactionType
 
-@Entity(tableName = "transactions")
+@Entity(
+    tableName = "transactions",
+    indices = [
+        Index(value = ["dateMillis"]),
+        Index(value = ["walletId"]),
+        Index(value = ["toWalletId"])
+    ]
+)
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -15,7 +23,9 @@ data class TransactionEntity(
     val categoryId: String,
     val categoryName: String,
     val dateMillis: Long,
-    val note: String
+    val note: String,
+    val walletId: String? = null,
+    val toWalletId: String? = null
 ) {
     fun toDomain(): Transaction {
         return Transaction(
@@ -26,7 +36,9 @@ data class TransactionEntity(
             categoryId = categoryId,
             categoryName = categoryName,
             dateMillis = dateMillis,
-            note = note
+            note = note,
+            walletId = walletId,
+            toWalletId = toWalletId
         )
     }
 
@@ -40,7 +52,9 @@ data class TransactionEntity(
                 categoryId = domain.categoryId,
                 categoryName = domain.categoryName,
                 dateMillis = domain.dateMillis,
-                note = domain.note
+                note = domain.note,
+                walletId = domain.walletId,
+                toWalletId = domain.toWalletId
             )
         }
     }

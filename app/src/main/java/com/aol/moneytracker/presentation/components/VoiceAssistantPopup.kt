@@ -92,8 +92,7 @@ import kotlinx.coroutines.launch
  * Clean, Modern Top Voice Popup & Unified Bottom Confirmation Modal:
  * 1. Appears directly at the TOP of the screen with a single long flowing blue wave extending
  *    down across the top hero section, Google Assistant-style dynamic equalizer bars, and live speech text.
- * 2. Automatically simulates a 3-second voice input after opening (while also listening to real mic)
- *    so the experience remains pure and clutter-free.
+ * 2. Uses real speech recognition only; it never fabricates a transcript.
  * 3. Once the final speech result is ready, opens the unified `TransactionConfirmationBottomSheet`
  *    (`TransactionDetailBottomSheet`) to confirm whether the detected transaction is correct.
  */
@@ -133,71 +132,6 @@ fun VoiceAssistantPopupOverlay(
         )
     }
 
-    val samplePhrases = remember(currentLang) {
-        if (currentLang == AppLanguage.ENGLISH) {
-            listOf(
-                "Lunch & Iced Coffee 35 thousand",
-                "Car Fuel Pertamax 250 thousand",
-                "Monthly Supermarket Shopping 185 thousand",
-                "Freelance Project Bonus 2.5 million"
-            )
-        } else {
-            listOf(
-                "Makan Siang & Es Kopi 35 ribu",
-                "Isi Bensin Pertamax 250 ribu",
-                "Belanja Bulanan Supermarket 185 ribu",
-                "Bonus Proyek Desain 2,5 juta"
-            )
-        }
-    }
-
-    // 3-Second Auto Simulation after opening
-    val startThreeSecondSimulation: () -> Unit = {
-        simJob?.cancel()
-        val phrase = samplePhrases[sessionCounter % samplePhrases.size]
-        sessionCounter++
-        simJob = coroutineScope.launch {
-            finalParsedResult = null
-            spokenText = ""
-            isListening = true
-            isSpeaking = false
-            voiceAmplitude = 0.08f
-
-            // Initial brief pause (0.45s) while user begins speaking
-            delay(450L)
-
-            // Progressive word-by-word transcription over ~2.25s with active equalizer bars
-            isSpeaking = true
-            val words = phrase.split(" ")
-            val totalSpeakMs = 2200L
-            val stepMs = 85L
-            val totalSteps = (totalSpeakMs / stepMs).toInt().coerceAtLeast(1)
-
-            for (step in 1..totalSteps) {
-                val progress = step.toFloat() / totalSteps.toFloat()
-                val wordCount = (progress * words.size).toInt().coerceIn(1, words.size)
-                spokenText = words.take(wordCount).joinToString(" ")
-
-                // Organic speech envelope for the Google Assistant equalizer
-                val syllablePulse = 0.38f +
-                    0.34f * abs(sin(step * 0.92f)) +
-                    0.26f * abs(cos(step * 1.48f))
-                voiceAmplitude = syllablePulse.coerceIn(0.24f, 1.0f)
-                delay(stepMs)
-            }
-
-            spokenText = phrase
-            isSpeaking = false
-            isListening = false
-            voiceAmplitude = 0f
-
-            // Short settle (0.3s) so total duration is ~3 seconds, then open Bottom Confirmation Modal
-            delay(300L)
-            runCatching { speechRecognizer?.stopListening() }
-            finalParsedResult = VoiceParser.parse(phrase)
-        }
-    }
-
     val startRealSpeechRecognition: () -> Unit = {
         if (speechRecognizer != null && hasAudioPermission) {
             val localeTag = if (currentLang == AppLanguage.ENGLISH) "en-US" else "id-ID"
@@ -217,7 +151,11 @@ fun VoiceAssistantPopupOverlay(
     }
 
     val beginSession: () -> Unit = {
-        startThreeSecondSimulation()
+        spokenText = ""
+        finalParsedResult = null
+        isListening = false
+        isSpeaking = false
+        voiceAmplitude = 0f
         if (hasAudioPermission) {
             startRealSpeechRecognition()
         }
@@ -263,7 +201,7 @@ fun VoiceAssistantPopupOverlay(
             }
 
             override fun onError(error: Int) {
-                // Keep 3-second auto simulation running seamlessly
+                // Wait for real speech recognition results.
             }
 
             override fun onResults(results: Bundle?) {
@@ -372,19 +310,8 @@ fun VoiceAssistantPopupOverlay(
             // ====================================================================
             finalParsedResult?.let { parsed ->
                 val encodedNote = remember(parsed, spokenText) {
-                    val items = TransactionRichMetaCodec.inferItems(
-                        title = parsed.title,
-                        amount = parsed.amount,
-                        categoryId = parsed.categoryId,
-                        type = parsed.type
-                    )
-                    val loc = TransactionRichMetaCodec.inferLocation(
-                        title = parsed.title,
-                        categoryId = parsed.categoryId,
-                        type = parsed.type
-                    )
                     val plain = if (spokenText.isNotBlank()) "Input suara: \"$spokenText\"" else ""
-                    TransactionRichMetaCodec.encode(items, loc, plain)
+                    TransactionRichMetaCodec.encode(emptyList(), null, plain)
                 }
                 TransactionConfirmationBottomSheet(
                     title = parsed.title,

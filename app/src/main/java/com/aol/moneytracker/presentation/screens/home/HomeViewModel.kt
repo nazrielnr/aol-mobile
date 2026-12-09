@@ -46,6 +46,7 @@ class HomeViewModel(
         val grouped = filtered.groupBy { com.aol.moneytracker.util.DateFormatter.formatDateGroup(it.dateMillis) }
 
         HomeUiState(
+            allTransactions = allTransactions,
             transactions = filtered,
             groupedTransactions = grouped,
             summary = summary,
@@ -73,9 +74,10 @@ class HomeViewModel(
         }
     }
 
-    fun addTransaction(transaction: Transaction) {
+    fun addTransaction(transaction: Transaction, onResult: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            repository.insertTransaction(transaction)
+            val success = runCatching { repository.insertTransaction(transaction) }.isSuccess
+            onResult(success)
         }
     }
 

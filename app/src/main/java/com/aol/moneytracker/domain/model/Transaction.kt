@@ -8,5 +8,12 @@ data class Transaction(
     val categoryId: String,
     val categoryName: String,
     val dateMillis: Long,
-    val note: String = ""
-)
+    val note: String = "",
+    /** Wallet this transaction belongs to (source wallet for transfers). */
+    val walletId: String? = null,
+    /** Destination wallet for transfers; `null` for regular transactions. */
+    val toWalletId: String? = null
+) {
+    val isTransfer: Boolean
+        get() = categoryId.equals("transfer", ignoreCase = true)
+}

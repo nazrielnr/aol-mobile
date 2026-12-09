@@ -488,8 +488,7 @@ fun ModernDonutChart(
                 categoryName = otherLabel,
                 totalAmount = otherAmount,
                 count = otherCount,
-                percentageOfTotal = otherPercentage,
-                changePercentage = 0
+                percentageOfTotal = otherPercentage
             )
             top + otherStat
         }
@@ -1079,7 +1078,7 @@ fun CategoryBreakdownCard(
                     )
                 }
 
-                // Amount and Comparison pill
+                // Amount
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = CurrencyFormatter.formatRupiah(stat.totalAmount),
@@ -1089,34 +1088,6 @@ fun CategoryBreakdownCard(
                         ),
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Surface(
-                        shape = CircleShape,
-                        color = MoneyTrackerTheme.colors.income.copy(alpha = 0.13f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "+${stat.changePercentage}%",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp
-                                ),
-                                color = MoneyTrackerTheme.colors.income
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = stringResource(R.string.stats_vs_last_month),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
                 }
             }
 

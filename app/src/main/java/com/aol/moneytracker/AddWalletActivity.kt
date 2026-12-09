@@ -3,6 +3,7 @@ package com.aol.moneytracker
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,10 +15,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.aol.moneytracker.presentation.screens.wallet.AddWalletScreen
 import com.aol.moneytracker.presentation.screens.wallet.WalletStateHolder
+import com.aol.moneytracker.presentation.screens.wallet.toDomainWallet
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
 import com.aol.moneytracker.util.LanguageManager
 import com.aol.moneytracker.util.ProvideAppLanguage
 import com.aol.moneytracker.util.ThemeManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AddWalletActivity : ComponentActivity() {
 
@@ -35,6 +40,10 @@ class AddWalletActivity : ComponentActivity() {
             WalletStateHolder.wallets.firstOrNull { it.id == id }
         }
 
+        val app = applicationContext as MoneyTrackerApp
+        var isSaving = false
+        var isDeleting = false
+
         setContent {
             val isDarkMode by ThemeManager.isDarkMode.collectAsState()
 
@@ -49,16 +58,56 @@ class AddWalletActivity : ComponentActivity() {
                             canDelete = existingWallet != null && WalletStateHolder.wallets.size > 1,
                             onBackClick = { finish() },
                             onSaveWallet = { savedWallet ->
-                                if (existingWallet != null) {
-                                    WalletStateHolder.updateWallet(savedWallet)
-                                } else {
-                                    WalletStateHolder.addWallet(savedWallet)
+                                if (!isSaving) {
+                                    isSaving = true
+                                    app.applicationScope.launch {
+                                        val result = runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                val wallet = savedWallet.toDomainWallet()
+                                                if (existingWallet != null) {
+                                                    app.walletRepository.updateWallet(
+                                                        wallet = wallet,
+                                                        desiredCurrentBalance = savedWallet.balance
+                                                    )
+                                                } else {
+                                                    app.walletRepository.insertWallet(wallet)
+                                                }
+                                            }
+                                        }
+                                        if (result.isSuccess) {
+                                            finish()
+                                        } else {
+                                            isSaving = false
+                                            Toast.makeText(
+                                                this@AddWalletActivity,
+                                                R.string.error_wallet_save_failed,
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
                                 }
-                                finish()
                             },
                             onDeleteWallet = { walletId ->
-                                WalletStateHolder.deleteWallet(walletId)
-                                finish()
+                                if (!isDeleting) {
+                                    isDeleting = true
+                                    app.applicationScope.launch {
+                                        val result = runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                app.walletRepository.deleteWallet(walletId)
+                                            }
+                                        }
+                                        if (result.getOrDefault(false)) {
+                                            finish()
+                                        } else {
+                                            isDeleting = false
+                                            Toast.makeText(
+                                                this@AddWalletActivity,
+                                                R.string.error_wallet_delete_failed,
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                }
                             }
                         )
                     }

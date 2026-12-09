@@ -1,582 +1,267 @@
 package com.aol.moneytracker.presentation.screens.camera
 
-import android.Manifest
-import android.content.pm.PackageManager
+import android.app.DatePickerDialog
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.FlashOff
-import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.outlined.FlipCameraAndroid
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.aol.moneytracker.R
 import com.aol.moneytracker.domain.model.TransactionType
-import com.aol.moneytracker.presentation.components.ModalTopBarButton
-import com.aol.moneytracker.presentation.components.PurchasedItem
-import com.aol.moneytracker.presentation.components.TransactionConfirmationBottomSheet
-import com.aol.moneytracker.presentation.components.TransactionLocationData
-import com.aol.moneytracker.presentation.components.TransactionRichMetaCodec
 import com.aol.moneytracker.presentation.components.UniversalBackButton
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
-data class DetectedReceiptData(
-    val title: String,
+private data class ReceiptFields(
+    val merchant: String,
     val amount: Long,
-    val categoryId: String,
-    val type: TransactionType = TransactionType.EXPENSE,
-    val items: List<PurchasedItem>,
-    val location: TransactionLocationData,
-    val plainNote: String = ""
+    val dateMillis: Long,
+    val rawText: String
 )
-
-private enum class CameraUiState {
-    SCANNING,
-    CONFIRM_READY
-}
 
 @Composable
 fun ReceiptCameraScreen(
     onBackClick: () -> Unit,
-    onEditReceipt: (
-        title: String,
-        amount: Long,
-        type: TransactionType,
-        categoryId: String,
-        note: String
-    ) -> Unit,
     onSaveReceipt: (
         title: String,
         amount: Long,
         type: TransactionType,
         categoryId: String,
-        note: String
+        note: String,
+        dateMillis: Long
     ) -> Unit
 ) {
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
+    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var merchant by remember { mutableStateOf("") }
+    var amountText by remember { mutableStateOf("") }
+    var dateMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    var rawText by remember { mutableStateOf("") }
+    var isProcessing by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val dateFormatter = remember { SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")) }
 
-    var hasCameraPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.CAMERA
-            ) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasCameraPermission = granted
-    }
-
-    LaunchedEffect(Unit) {
-        if (!hasCameraPermission) {
-            permissionLauncher.launch(Manifest.permission.CAMERA)
-        }
-    }
-
-    var isFlashOn by remember { mutableStateOf(false) }
-    var cameraState by remember { mutableStateOf(CameraUiState.SCANNING) }
-    var scanCycleKey by remember { mutableIntStateOf(0) }
-    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
-
-    val simulatedReceipts = remember {
-        listOf(
-            DetectedReceiptData(
-                title = "Kopi Kenangan",
-                amount = 54000L,
-                categoryId = "food",
-                items = listOf(
-                    PurchasedItem(name = "Kenangan Mantan (L)", qty = 1, unitPrice = 29000L),
-                    PurchasedItem(name = "Croissant Butter", qty = 1, unitPrice = 25000L)
-                ),
-                location = TransactionLocationData(
-                    placeName = "Kopi Kenangan • Grand Indonesia",
-                    address = "Jl. M.H. Thamrin No.1, Menteng, Jakarta Pusat",
-                    latitude = -6.1952,
-                    longitude = 106.8213
-                ),
-                plainNote = "Struk pembayaran QRIS #KK-9082"
-            ),
-            DetectedReceiptData(
-                title = "Belanja Indomaret",
-                amount = 87500L,
-                categoryId = "shopping",
-                items = listOf(
-                    PurchasedItem(name = "Air Mineral 1.5L", qty = 2, unitPrice = 7500L),
-                    PurchasedItem(name = "Roti Tawar Gandum", qty = 1, unitPrice = 22500L),
-                    PurchasedItem(name = "Sabun Mandi Cair 450ml", qty = 2, unitPrice = 25000L)
-                ),
-                location = TransactionLocationData(
-                    placeName = "Indomaret Point • Sudirman",
-                    address = "Jl. Jend. Sudirman Kav. 52, Senayan, Jakarta Selatan",
-                    latitude = -6.2246,
-                    longitude = 106.8096
-                ),
-                plainNote = "Struk belanja kebutuhan harian"
-            ),
-            DetectedReceiptData(
-                title = "Shell Super",
-                amount = 150000L,
-                categoryId = "transport",
-                items = listOf(
-                    PurchasedItem(name = "Shell Super RON 92 (10.8L)", qty = 1, unitPrice = 150000L)
-                ),
-                location = TransactionLocationData(
-                    placeName = "SPBU Shell • Gatot Subroto",
-                    address = "Jl. Gatot Subroto Kav. 38, Kuningan, Jakarta Selatan",
-                    latitude = -6.2381,
-                    longitude = 106.8254
-                ),
-                plainNote = "Pengisian BBM kendaraan"
-            )
-        )
-    }
-
-    val currentReceipt = remember(scanCycleKey) {
-        simulatedReceipts[scanCycleKey % simulatedReceipts.size]
-    }
-
-    // 3-Second Auto Simulation after opening (or restarting scan)
-    LaunchedEffect(scanCycleKey, cameraState) {
-        if (cameraState == CameraUiState.SCANNING) {
-            delay(3000L)
-            cameraState = CameraUiState.CONFIRM_READY
-        }
+    fun applyOcr(image: InputImage, preview: Bitmap? = null) {
+        isProcessing = true
+        errorMessage = null
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        recognizer.process(image)
+            .addOnSuccessListener { result ->
+                val fields = parseReceipt(result.text)
+                bitmap = preview
+                rawText = fields.rawText
+                merchant = fields.merchant
+                amountText = fields.amount.takeIf { it > 0 }?.toString().orEmpty()
+                dateMillis = fields.dateMillis
+                if (fields.rawText.isBlank()) errorMessage = "Teks struk tidak terbaca. Coba foto yang lebih jelas."
+            }
+            .addOnFailureListener {
+                errorMessage = "Struk gagal dibaca. Coba pilih gambar lain."
+            }
+            .addOnCompleteListener {
+                isProcessing = false
+                recognizer.close()
+            }
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
+        ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
-        if (uri != null) {
-            selectedImageUri = uri
-            cameraState = CameraUiState.CONFIRM_READY
+        if (uri != null) runCatching {
+            applyOcr(InputImage.fromFilePath(context, uri))
+        }.onFailure { errorMessage = "Gambar tidak dapat dibuka." }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicturePreview()
+    ) { captured ->
+        if (captured != null) {
+            bitmap = captured
+            applyOcr(InputImage.fromBitmap(captured, 0), captured)
         }
     }
 
-    val triggerManualCapture: () -> Unit = {
-        if (cameraState == CameraUiState.SCANNING) {
-            coroutineScope.launch {
-                delay(350L)
-                cameraState = CameraUiState.CONFIRM_READY
-            }
-        }
-    }
-
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-        ) {
-            // 1. Clean Standard TopBar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            UniversalBackButton(onClick = onBackClick)
+            Text(
+                text = "Pindai struk",
+                modifier = Modifier.padding(start = 14.dp),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+            )
+        }
+        Text(
+            text = "Foto atau pilih gambar. Teks diproses langsung di perangkat.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Pratinjau foto struk",
+                modifier = Modifier.fillMaxWidth().height(220.dp)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(
+                onClick = { galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                modifier = Modifier.weight(1f), enabled = !isProcessing
             ) {
-                UniversalBackButton(onClick = onBackClick)
-
-                Text(
-                    text = stringResource(R.string.speed_dial_camera),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                ModalTopBarButton(
-                    icon = if (isFlashOn) Icons.Default.FlashOn else Icons.Default.FlashOff,
-                    onClick = { isFlashOn = !isFlashOn },
-                    contentDescription = stringResource(R.string.speed_dial_camera)
-                )
+                Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
+                Text(" Galeri")
             }
-
-            // 2. Clean Modern Camera Viewfinder
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF0F172A),
-                                Color(0xFF1E293B),
-                                Color(0xFF0F172A)
-                            )
-                        )
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
-                        shape = RoundedCornerShape(28.dp)
-                    )
-            ) {
-                CleanCameraViewfinderOverlay(
-                    isScanning = cameraState == CameraUiState.SCANNING,
-                    isFlashOn = isFlashOn,
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                // Minimal bottom hint inside viewfinder
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 24.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.45f))
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    AnimatedContent(
-                        targetState = cameraState,
-                        transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) },
-                        label = "cameraHintText"
-                    ) { state ->
-                        Text(
-                            text = when (state) {
-                                CameraUiState.SCANNING -> stringResource(R.string.camera_guide_align)
-                                CameraUiState.CONFIRM_READY -> stringResource(R.string.camera_guide_captured)
-                            },
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 12.5.sp
-                            ),
-                            color = Color.White.copy(alpha = 0.92f)
-                        )
-                    }
-                }
-            }
-
-            // 3. Clean Floating Camera Controls (No boxy card wrapper)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 36.dp, vertical = 24.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Gallery Button
-                Surface(
-                    onClick = {
-                        galleryLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                    ),
-                    modifier = Modifier.size(52.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.PhotoLibrary,
-                            contentDescription = stringResource(R.string.camera_action_gallery),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-
-                // Primary Shutter Button
-                val shutterScale by animateFloatAsState(
-                    targetValue = if (cameraState == CameraUiState.SCANNING) 1f else 0.94f,
-                    animationSpec = tween(200),
-                    label = "shutterScale"
-                )
-                Box(
-                    modifier = Modifier
-                        .size(76.dp)
-                        .scale(shutterScale)
-                        .clip(CircleShape)
-                        .border(
-                            width = 3.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                            shape = CircleShape
-                        )
-                        .padding(6.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .clickable { triggerManualCapture() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CameraAlt,
-                        contentDescription = stringResource(R.string.speed_dial_camera),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-
-                // Retake / Flip Cycle Button
-                Surface(
-                    onClick = {
-                        selectedImageUri = null
-                        scanCycleKey++
-                        cameraState = CameraUiState.SCANNING
-                    },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                    ),
-                    modifier = Modifier.size(52.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.FlipCameraAndroid,
-                            contentDescription = stringResource(R.string.camera_action_retake),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
+            Button(onClick = { cameraLauncher.launch(null) }, modifier = Modifier.weight(1f), enabled = !isProcessing) {
+                Icon(Icons.Default.CameraAlt, contentDescription = null)
+                Text(" Foto")
             }
         }
-
-        // 4. Unified Bottom Confirmation Modal (Exact same component as Transaction Detail & Voice Confirmation)
-        if (cameraState == CameraUiState.CONFIRM_READY) {
-            val encodedNote = remember(currentReceipt) {
-                TransactionRichMetaCodec.encode(
-                    items = currentReceipt.items,
-                    location = currentReceipt.location,
-                    plainNote = currentReceipt.plainNote
-                )
+        if (isProcessing) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                Text("Membaca struk…")
             }
-
-            TransactionConfirmationBottomSheet(
-                title = currentReceipt.title,
-                amount = currentReceipt.amount,
-                type = currentReceipt.type,
-                categoryId = currentReceipt.categoryId,
-                note = encodedNote,
-                onDismiss = {
-                    cameraState = CameraUiState.SCANNING
-                    scanCycleKey++
-                },
-                onRetryClick = {
-                    selectedImageUri = null
-                    scanCycleKey++
-                    cameraState = CameraUiState.SCANNING
-                },
-                onEditDetails = { updatedTx ->
-                    onEditReceipt(
-                        updatedTx.title,
-                        updatedTx.amount,
-                        updatedTx.type,
-                        updatedTx.categoryId,
-                        updatedTx.note
-                    )
-                },
-                onConfirmSave = { updatedTx ->
-                    onSaveReceipt(
-                        updatedTx.title,
-                        updatedTx.amount,
-                        updatedTx.type,
-                        updatedTx.categoryId,
-                        updatedTx.note
-                    )
-                }
+        }
+        errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (rawText.isNotBlank()) {
+            Text("Periksa hasil pembacaan sebelum disimpan", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(
+                value = merchant, onValueChange = { merchant = it },
+                label = { Text("Nama toko / tujuan pembayaran") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true
             )
+            OutlinedTextField(
+                value = amountText, onValueChange = { amountText = it.filter(Char::isDigit) },
+                label = { Text("Nominal (Rp)") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            )
+            OutlinedButton(onClick = {
+                val calendar = Calendar.getInstance().apply { timeInMillis = dateMillis }
+                DatePickerDialog(
+                    context,
+                    { _, year, month, day ->
+                        dateMillis = Calendar.getInstance().apply {
+                            set(year, month, day, 12, 0, 0)
+                            set(Calendar.MILLISECOND, 0)
+                        }.timeInMillis
+                    },
+                    calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)
+                ).show()
+            }) { Text("Tanggal: ${dateFormatter.format(Date(dateMillis))}") }
+            Text("Cuplikan teks: ${rawText.take(500)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(4.dp))
+            Button(
+                onClick = {
+                    val amount = amountText.toLongOrNull() ?: return@Button
+                    val normalizedMerchant = merchant.lowercase(Locale.ROOT)
+                    val categoryId = when {
+                        listOf("grab", "gojek", "gocar", "bluebird", "bensin", "shell", "pertamina", "parkir", "tol").any(normalizedMerchant::contains) -> "transport"
+                        listOf("supermarket", "market", "mall", "tokopedia", "shopee", "indomaret", "alfamart").any(normalizedMerchant::contains) -> "shopping"
+                        listOf("restaurant", "resto", "cafe", "coffee", "kopi", "bakso", "warung", "food").any(normalizedMerchant::contains) -> "food"
+                        else -> "other_expense"
+                    }
+                    onSaveReceipt(
+                        merchant.trim().ifBlank { "Transaksi dari struk" }, amount,
+                        TransactionType.EXPENSE, categoryId, rawText, dateMillis
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = merchant.isNotBlank() && (amountText.toLongOrNull() ?: 0L) > 0L
+            ) { Text("Simpan transaksi") }
         }
     }
 }
 
-/**
- * Minimal, clean camera framing guides & subtle scan line inside the viewfinder.
- */
-@Composable
-private fun CleanCameraViewfinderOverlay(
-    isScanning: Boolean,
-    isFlashOn: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "cleanCameraScan")
-    val scanProgress by infiniteTransition.animateFloat(
-        initialValue = 0.14f,
-        targetValue = 0.86f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "scanProgress"
+private fun parseReceipt(raw: String): ReceiptFields {
+    val lines = raw.lines().map(String::trim).filter(String::isNotBlank)
+    val ignoreMerchant = listOf("struk", "receipt", "invoice", "tanggal", "alamat", "kasir", "cashier", "no.", "telp")
+    val merchant = lines.firstOrNull { line ->
+        line.any(Char::isLetter) && line.length in 3..48 && ignoreMerchant.none { line.contains(it, true) }
+    }.orEmpty()
+
+    val moneyRegex = Regex("(?i)(?:rp\\.?\\s*)?([0-9][0-9.,\\s]{2,})")
+    val candidates = lines.flatMap { line ->
+        moneyRegex.findAll(line).mapNotNull { match ->
+            val digits = match.groupValues[1].filter(Char::isDigit)
+            digits.toLongOrNull()?.takeIf { it >= 100L }?.let { amount ->
+                amount to line.lowercase(Locale.ROOT)
+            }
+        }.toList()
+    }
+    val totalHints = listOf("total", "grand total", "jumlah", "tagihan", "dibayar", "payment")
+    val amount = candidates.firstOrNull { (_, line) -> totalHints.any(line::contains) }?.first
+        ?: candidates.maxOfOrNull { it.first } ?: 0L
+
+    val datePatterns = listOf(
+        Regex("\\b(\\d{1,2})[/-](\\d{1,2})[/-](\\d{2,4})\\b"),
+        Regex("\\b(\\d{4})-(\\d{1,2})-(\\d{1,2})\\b")
     )
-    val cornerPulse by infiniteTransition.animateFloat(
-        initialValue = 0.65f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "cornerPulse"
-    )
-
-    val primaryColor = MaterialTheme.colorScheme.primary
-
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-
-        if (isFlashOn) {
-            drawRect(color = Color.White.copy(alpha = 0.05f))
+    var dateMillis = System.currentTimeMillis()
+    for (line in lines) {
+        val match = datePatterns[0].find(line)
+        if (match != null) {
+            val day = match.groupValues[1].toIntOrNull() ?: continue
+            val month = match.groupValues[2].toIntOrNull()?.minus(1) ?: continue
+            var year = match.groupValues[3].toIntOrNull() ?: continue
+            if (year < 100) year += 2000
+            val calendar = Calendar.getInstance().apply { set(year, month, day, 12, 0, 0) }
+            dateMillis = calendar.timeInMillis
+            break
         }
-
-        // Subtle rule-of-thirds grid
-        val gridColor = Color.White.copy(alpha = 0.06f)
-        drawLine(gridColor, Offset(w / 3f, 0f), Offset(w / 3f, h), strokeWidth = 1.dp.toPx())
-        drawLine(gridColor, Offset(w * 2f / 3f, 0f), Offset(w * 2f / 3f, h), strokeWidth = 1.dp.toPx())
-        drawLine(gridColor, Offset(0f, h / 3f), Offset(w, h / 3f), strokeWidth = 1.dp.toPx())
-        drawLine(gridColor, Offset(0f, h * 2f / 3f), Offset(w, h * 2f / 3f), strokeWidth = 1.dp.toPx())
-
-        // Framing box dimensions
-        val frameMarginH = w * 0.12f
-        val frameMarginV = h * 0.13f
-        val left = frameMarginH
-        val top = frameMarginV
-        val right = w - frameMarginH
-        val bottom = h - frameMarginV
-        val cornerLen = 30.dp.toPx()
-        val strokeW = 3.dp.toPx()
-
-        // Subtle inner frame outline
-        drawRoundRect(
-            color = Color.White.copy(alpha = 0.12f),
-            topLeft = Offset(left, top),
-            size = Size(right - left, bottom - top),
-            cornerRadius = CornerRadius(20.dp.toPx(), 20.dp.toPx()),
-            style = Stroke(width = 1.dp.toPx())
-        )
-
-        val bracketColor = Color.White.copy(alpha = cornerPulse)
-
-        // Top-Left Corner
-        drawLine(bracketColor, Offset(left, top + cornerLen), Offset(left, top), strokeW, StrokeCap.Round)
-        drawLine(bracketColor, Offset(left, top), Offset(left + cornerLen, top), strokeW, StrokeCap.Round)
-
-        // Top-Right Corner
-        drawLine(bracketColor, Offset(right - cornerLen, top), Offset(right, top), strokeW, StrokeCap.Round)
-        drawLine(bracketColor, Offset(right, top), Offset(right, top + cornerLen), strokeW, StrokeCap.Round)
-
-        // Bottom-Left Corner
-        drawLine(bracketColor, Offset(left, bottom - cornerLen), Offset(left, bottom), strokeW, StrokeCap.Round)
-        drawLine(bracketColor, Offset(left, bottom), Offset(left + cornerLen, bottom), strokeW, StrokeCap.Round)
-
-        // Bottom-Right Corner
-        drawLine(bracketColor, Offset(right - cornerLen, bottom), Offset(right, bottom), strokeW, StrokeCap.Round)
-        drawLine(bracketColor, Offset(right, bottom - cornerLen), Offset(right, bottom), strokeW, StrokeCap.Round)
-
-        // Smooth horizontal scan line when actively scanning
-        if (isScanning) {
-            val scanY = top + (bottom - top) * scanProgress
-            val glowHeight = 42.dp.toPx()
-
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        primaryColor.copy(alpha = 0.22f),
-                        Color.Transparent
-                    ),
-                    startY = scanY - glowHeight / 2f,
-                    endY = scanY + glowHeight / 2f
-                ),
-                topLeft = Offset(left + 6.dp.toPx(), scanY - glowHeight / 2f),
-                size = Size(right - left - 12.dp.toPx(), glowHeight)
-            )
-
-            drawLine(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        primaryColor,
-                        Color.White,
-                        primaryColor,
-                        Color.Transparent
-                    ),
-                    startX = left,
-                    endX = right
-                ),
-                start = Offset(left + 6.dp.toPx(), scanY),
-                end = Offset(right - 6.dp.toPx(), scanY),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round
-            )
+        val iso = datePatterns[1].find(line)
+        if (iso != null) {
+            val calendar = Calendar.getInstance().apply {
+                set(iso.groupValues[1].toInt(), iso.groupValues[2].toInt() - 1, iso.groupValues[3].toInt(), 12, 0, 0)
+            }
+            dateMillis = calendar.timeInMillis
+            break
         }
     }
+    return ReceiptFields(merchant, amount, dateMillis, raw.trim())
 }

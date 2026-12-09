@@ -3,6 +3,7 @@ package com.aol.moneytracker
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -23,6 +24,7 @@ import com.aol.moneytracker.util.ProvideAppLanguage
 import com.aol.moneytracker.util.ThemeManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AddTransactionActivity : ComponentActivity() {
 
@@ -46,6 +48,8 @@ class AddTransactionActivity : ComponentActivity() {
         val initialDateMillis = intent?.getLongExtra(EXTRA_DATE_MILLIS, System.currentTimeMillis())
             ?: System.currentTimeMillis()
         val initialNote = intent?.getStringExtra(EXTRA_NOTE).orEmpty()
+        val providedWalletId = intent?.getStringExtra(EXTRA_WALLET_ID)
+        val providedToWalletId = intent?.getStringExtra(EXTRA_TO_WALLET_ID)
 
         val oldTransaction = if (isEditMode) {
             Transaction(
@@ -56,12 +60,14 @@ class AddTransactionActivity : ComponentActivity() {
                 categoryId = initialCategoryId.orEmpty(),
                 categoryName = initialCategoryName,
                 dateMillis = initialDateMillis,
-                note = initialNote
+                note = initialNote,
+                walletId = providedWalletId,
+                toWalletId = providedToWalletId
             )
         } else null
 
         val isTransfer = initialCategoryId.equals("transfer", ignoreCase = true)
-        val resolvedWalletId = if (oldTransaction != null) {
+        val resolvedWalletId = providedWalletId ?: if (oldTransaction != null) {
             if (isTransfer) {
                 TransactionWalletMeta.resolveTransfer(this, oldTransaction).fromWalletId
             } else {
@@ -69,11 +75,12 @@ class AddTransactionActivity : ComponentActivity() {
             }
         } else null
 
-        val resolvedToWalletId = if (oldTransaction != null && isTransfer) {
+        val resolvedToWalletId = providedToWalletId ?: if (oldTransaction != null && isTransfer) {
             TransactionWalletMeta.resolveTransfer(this, oldTransaction).toWalletId
         } else null
 
         val app = applicationContext as MoneyTrackerApp
+        var isSaving = false
 
         setContent {
             val isDarkMode by ThemeManager.isDarkMode.collectAsState()
@@ -98,25 +105,57 @@ class AddTransactionActivity : ComponentActivity() {
                             initialNote = initialNote,
                             onBackClick = { finish() },
                             onSave = { savedTransaction ->
-                                if (isEditMode && oldTransaction != null) {
-                                    WalletStateHolder.updateTransactionEffect(
-                                        context = this@AddTransactionActivity,
-                                        oldTransaction = oldTransaction,
-                                        newTransaction = savedTransaction
-                                    )
-                                    app.applicationScope.launch(Dispatchers.IO) {
-                                        app.repository.updateTransaction(savedTransaction)
-                                    }
-                                } else {
-                                    WalletStateHolder.applyTransactionEffect(
-                                        context = this@AddTransactionActivity,
-                                        transaction = savedTransaction
-                                    )
-                                    app.applicationScope.launch(Dispatchers.IO) {
-                                        app.repository.insertTransaction(savedTransaction)
+                                if (!isSaving) {
+                                    isSaving = true
+                                    if (isEditMode && oldTransaction != null) {
+                                        app.applicationScope.launch {
+                                            val result = runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    app.repository.updateTransaction(savedTransaction)
+                                                }
+                                            }
+                                            if (result.isSuccess) {
+                                                // Balances are ledger-derived; only the
+                                                // notification feed needs to observe it.
+                                                WalletStateHolder.applyTransactionEffect(
+                                                    context = this@AddTransactionActivity,
+                                                    transaction = savedTransaction
+                                                )
+                                                finish()
+                                            } else {
+                                                isSaving = false
+                                                Toast.makeText(
+                                                    this@AddTransactionActivity,
+                                                    R.string.error_transaction_save_failed,
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        }
+                                    } else {
+                                        app.applicationScope.launch {
+                                            val result = runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    app.repository.insertTransaction(savedTransaction)
+                                                }
+                                            }
+                                            val insertedId = result.getOrNull()
+                                            if (insertedId != null) {
+                                                WalletStateHolder.applyTransactionEffect(
+                                                    context = this@AddTransactionActivity,
+                                                    transaction = savedTransaction.copy(id = insertedId)
+                                                )
+                                                finish()
+                                            } else {
+                                                isSaving = false
+                                                Toast.makeText(
+                                                    this@AddTransactionActivity,
+                                                    R.string.error_transaction_save_failed,
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        }
                                     }
                                 }
-                                finish()
                             }
                         )
                     }
@@ -135,6 +174,8 @@ class AddTransactionActivity : ComponentActivity() {
         private const val EXTRA_CATEGORY_NAME = "extra_category_name"
         private const val EXTRA_DATE_MILLIS = "extra_date_millis"
         private const val EXTRA_NOTE = "extra_note"
+        private const val EXTRA_WALLET_ID = "extra_wallet_id"
+        private const val EXTRA_TO_WALLET_ID = "extra_to_wallet_id"
 
         fun startCreate(
             context: Context,
@@ -167,6 +208,8 @@ class AddTransactionActivity : ComponentActivity() {
                 putExtra(EXTRA_CATEGORY_NAME, transaction.categoryName)
                 putExtra(EXTRA_DATE_MILLIS, transaction.dateMillis)
                 putExtra(EXTRA_NOTE, transaction.note)
+                putExtra(EXTRA_WALLET_ID, transaction.walletId)
+                putExtra(EXTRA_TO_WALLET_ID, transaction.toWalletId)
             }
             context.startActivity(intent)
         }

@@ -129,6 +129,16 @@ data class ResolvedTransferInfo(
         get() = "$fromBankWithCustom → $toBankWithCustom"
 }
 
+internal fun WalletItem.toResolvedWalletInfo(context: Context): ResolvedWalletInfo {
+    return ResolvedWalletInfo(
+        walletId = id,
+        providerKey = providerKey,
+        bankName = officialBankName(context),
+        customName = customLabelOrNull(context),
+        categoryLabel = customType ?: context.getString(typeRes)
+    )
+}
+
 object TransactionWalletMeta {
     private const val WALLET_PREFIX = "@wallet:"
     private const val TRANSFER_PREFIX = "@transfer:"
@@ -154,6 +164,15 @@ object TransactionWalletMeta {
         WalletStateHolder.ensureInitialized(context)
         val wallets = WalletStateHolder.wallets
         val raw = transaction.categoryName
+
+        // New rows carry an explicit wallet reference. Prefer it over any
+        // legacy encoded metadata so renames/deletions keep working.
+        val directWallet = transaction.walletId?.let { id ->
+            wallets.firstOrNull { it.id == id }
+        }
+        if (directWallet != null) {
+            return directWallet.toResolvedWalletInfo(context)
+        }
 
         if (raw.startsWith(WALLET_PREFIX)) {
             val parts = raw.removePrefix(WALLET_PREFIX).split("|")
@@ -217,6 +236,27 @@ object TransactionWalletMeta {
         WalletStateHolder.ensureInitialized(context)
         val wallets = WalletStateHolder.wallets
         val raw = transaction.categoryName
+
+        val directFrom = transaction.walletId?.let { id ->
+            wallets.firstOrNull { it.id == id }
+        }
+        val directTo = transaction.toWalletId?.let { id ->
+            wallets.firstOrNull { it.id == id }
+        }
+        if (directFrom != null && directTo != null) {
+            return ResolvedTransferInfo(
+                fromWalletId = directFrom.id,
+                toWalletId = directTo.id,
+                fromProviderKey = directFrom.providerKey,
+                toProviderKey = directTo.providerKey,
+                fromBankName = directFrom.officialBankName(context),
+                toBankName = directTo.officialBankName(context),
+                fromCustomName = directFrom.customLabelOrNull(context),
+                toCustomName = directTo.customLabelOrNull(context),
+                fromCategoryLabel = directFrom.customType ?: context.getString(directFrom.typeRes),
+                toCategoryLabel = directTo.customType ?: context.getString(directTo.typeRes)
+            )
+        }
 
         if (raw.startsWith(TRANSFER_PREFIX)) {
             val parts = raw.removePrefix(TRANSFER_PREFIX).split("|")

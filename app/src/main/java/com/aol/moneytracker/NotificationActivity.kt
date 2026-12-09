@@ -13,6 +13,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.aol.moneytracker.presentation.screens.notification.NotificationScreen
+import com.aol.moneytracker.notification.NotificationAccessManager
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
 import com.aol.moneytracker.util.LanguageManager
 import com.aol.moneytracker.util.ProvideAppLanguage
@@ -32,6 +33,7 @@ class NotificationActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        NotificationAccessManager.refresh(this)
         setContent {
             val isDarkMode by ThemeManager.isDarkMode.collectAsState()
 
@@ -48,6 +50,12 @@ class NotificationActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Re-check after the user returns from Android notification-access settings.
+        NotificationAccessManager.refresh(this)
     }
 
     companion object {

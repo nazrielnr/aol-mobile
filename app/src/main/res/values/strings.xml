@@ -34,6 +34,11 @@
     <string name="toast_speech_unavailable">Google Speech Recognition is unavailable</string>
     <string name="prefill_fallback_lunch">Lunch</string>
     <string name="snackbar_transaction_saved">Transaction \'%1$s\' saved successfully</string>
+    <string name="error_transaction_save_failed">Couldn\'t save the transaction. Please try again.</string>
+    <string name="error_transfer_insufficient_balance">Insufficient balance for this transfer.</string>
+    <string name="error_transfer_save_failed">Couldn\'t record the transfer. Please try again.</string>
+    <string name="error_wallet_save_failed">Couldn\'t save the wallet. Please try again.</string>
+    <string name="error_wallet_delete_failed">Couldn\'t delete the wallet. At least one wallet must remain.</string>
 
     <!-- Periods & Date Formatting -->
     <string name="month_aug_2026">August 2026</string>
@@ -84,8 +89,6 @@
     <!-- Home Screen & Balance Card -->
     <string name="home_total_balance">Total Balance</string>
     <string name="home_total_balance_upper">TOTAL BALANCE</string>
-    <string name="home_comparison_surplus">+Rp 50.000 from last week</string>
-    <string name="home_comparison_deficit">-Rp 50.000 from last week</string>
     <string name="home_monthly_surplus">+Rp 1.500.000 surplus this month</string>
     <string name="home_monthly_deficit">Cash deficit this month</string>
     <string name="home_cash_surplus">Cash Surplus</string>
@@ -117,11 +120,11 @@
     <string name="wallet_action_new_account">New Account</string>
     <string name="wallet_section_accounts">Accounts &amp; Wallets</string>
     <string name="wallet_account_count">%1$d Accounts</string>
-    <string name="wallet_type_percentage">%1$s • %2$d%% of total</string>
+    <string name="wallet_type_percentage">%1$s â€¢ %2$d%% of total</string>
 
     <!-- Activity Screen -->
     <string name="activity_title">Activity</string>
-    <string name="activity_search_placeholder">Search transactions, notes, amount…</string>
+    <string name="activity_search_placeholder">Search transactions, notes, amountâ€¦</string>
     <string name="cd_close_search">Close Search</string>
     <string name="cd_search_transaction">Search Transactions</string>
     <string name="day_mon">MON</string>
@@ -132,7 +135,7 @@
     <string name="day_sat">SAT</string>
     <string name="day_sun">SUN</string>
     <string name="activity_selected_date_status">Date %1$d %2$s (%3$d transactions)</string>
-    <string name="activity_show_all_dates">Show All ✕</string>
+    <string name="activity_show_all_dates">Show All âœ•</string>
     <string name="activity_single_day_header">Transactions %1$d %2$s</string>
     <string name="activity_empty_on_date">No transactions on %1$d %2$s</string>
     <string name="activity_empty_search">No transactions matching \"%1$s\"</string>
@@ -156,7 +159,6 @@
     <string name="stats_top_income_distribution">Top Income Distribution</string>
     <string name="stats_category_count">%1$d Categories</string>
     <string name="stats_percentage_of_total">%1$s%% of total</string>
-    <string name="stats_vs_last_month">vs last month</string>
 
     <!-- Add & Detail Transaction Bottom Sheets -->
     <string name="add_tx_title">Record Transaction</string>
@@ -211,7 +213,7 @@
     <string name="toast_cloud_backup_ready">Cloud backup is ready to use</string>
     <string name="settings_export_title">Export Transaction Report</string>
     <string name="settings_export_value">CSV / Excel</string>
-    <string name="toast_export_started">CSV data export started…</string>
+    <string name="toast_export_started">CSV data export startedâ€¦</string>
     <string name="settings_clear_data_title">Clear All Transaction History</string>
     <string name="toast_clear_data_protected">Data reset feature is PIN protected</string>
     <string name="settings_section_about">About App</string>
@@ -239,7 +241,7 @@
     <string name="calendar_day_fri">FRI</string>
     <string name="calendar_day_sat">SAT</string>
     <string name="calendar_day_sun">SUN</string>
-    <string name="activity_show_all_days">Show All ✕</string>
+    <string name="activity_show_all_days">Show All âœ•</string>
     <string name="activity_filter_all_count">All (%1$d)</string>
     <string name="activity_empty_date_format">No transactions on %1$d %2$s</string>
     <string name="activity_empty_search_format">No transactions matching \"%1$s\"</string>
@@ -256,13 +258,13 @@
     <string name="stats_categories_count_format">%1$d Categories</string>
     <string name="stats_percentage_of_total_format">%1$s%% of total</string>
     <string name="wallet_bca_name">Bank BCA</string>
-    <string name="wallet_bca_number">•••• 8842</string>
+    <string name="wallet_bca_number">â€¢â€¢â€¢â€¢ 8842</string>
     <string name="wallet_bca_type">Primary Account</string>
     <string name="wallet_mandiri_name">Bank Mandiri</string>
-    <string name="wallet_mandiri_number">•••• 1094</string>
+    <string name="wallet_mandiri_number">â€¢â€¢â€¢â€¢ 1094</string>
     <string name="wallet_mandiri_type">Savings Account</string>
     <string name="wallet_gopay_name">GoPay</string>
-    <string name="wallet_gopay_number">0812 •••• 9901</string>
+    <string name="wallet_gopay_number">0812 â€¢â€¢â€¢â€¢ 9901</string>
     <string name="wallet_gopay_type">Digital Wallet</string>
     <string name="wallet_cash_name">Cash on Hand</string>
     <string name="wallet_cash_number">Physical Wallet</string>
@@ -270,7 +272,7 @@
     <string name="wallet_total_balance_all">Total Balance Across Accounts</string>
     <string name="wallet_accounts_list_title">Accounts &amp; Wallets</string>
     <string name="wallet_accounts_count_format">%1$d Accounts</string>
-    <string name="wallet_distribution_format">%1$s • %2$d%% of total</string>
+    <string name="wallet_distribution_format">%1$s â€¢ %2$d%% of total</string>
     <string name="wallet_config_title">Account Configuration</string>
     <string name="wallet_config_provider_label">Financial Institution / App</string>
     <string name="wallet_config_type_label">Account Category</string>
@@ -296,25 +298,20 @@
     <string name="wallet_new_account_section_preferences">Account Preferences</string>
     <string name="wallet_new_account_preview_label">LIVE CARD PREVIEW</string>
     <string name="wallet_new_account_save_button">Save New Account</string>
-    <string name="wallet_new_account_number_hint">e.g., •••• 4021 or 0812 •••• 9901</string>
+    <string name="wallet_new_account_number_hint">e.g., â€¢â€¢â€¢â€¢ 4021 or 0812 â€¢â€¢â€¢â€¢ 9901</string>
     <string name="wallet_category_tab_bank">Bank (%1$d)</string>
     <string name="wallet_category_tab_ewallet">E-Wallet (%1$d)</string>
     <string name="wallet_category_tab_cash">Cash</string>
 
     <!-- Voice Assistant Popup (Catat Suara AI) -->
     <string name="voice_popup_badge">ARTHA VOICE AI</string>
-    <string name="voice_status_listening">Listening to your voice…</string>
-    <string name="voice_status_speaking">Voice detected • Equalizer active</string>
+    <string name="voice_status_listening">Listening to your voiceâ€¦</string>
+    <string name="voice_status_speaking">Voice detected â€¢ Equalizer active</string>
     <string name="voice_status_ready">Transaction recognized</string>
-    <string name="voice_status_idle">Tap mic or choose a sample below</string>
+    <string name="voice_status_idle">Tap the microphone to record a transaction</string>
     <string name="voice_tts_greeting">Say your transaction, for example: \"Lunch 35 thousand\"</string>
     <string name="voice_tts_detected_prefix">Detected %1$s: %2$s for %3$s</string>
     <string name="voice_placeholder_hint">\"Lunch 35 thousand\" or \"Fuel 150 thousand\"</string>
-    <string name="voice_try_saying_label">TRY SAYING (TAP TO SIMULATE VOICE)</string>
-    <string name="voice_sample_1">Lunch &amp; Iced Coffee 35 thousand</string>
-    <string name="voice_sample_2">Car Fuel Pertamax 250 thousand</string>
-    <string name="voice_sample_3">Monthly Supermarket Shopping 185 thousand</string>
-    <string name="voice_sample_4">Freelance Project Bonus 2.5 million</string>
     <string name="voice_parsed_preview_label">AI PARSED RESULT</string>
     <string name="voice_action_edit_continue">Edit Details</string>
     <string name="voice_action_save_now">Use Result</string>
@@ -322,20 +319,13 @@
 
     <!-- Receipt Camera Screen (Foto Struk AI OCR) -->
     <string name="camera_screen_title">Scan Receipt</string>
-    <string name="camera_badge_ai_ocr">AI OCR</string>
+    <string name="camera_badge_ai_ocr">OCR unavailable</string>
     <string name="camera_guide_align">Align the receipt inside the scan frame</string>
-    <string name="camera_guide_scanning">Scanning receipt items &amp; total amount…</string>
-    <string name="camera_guide_captured">Receipt scanned &amp; extracted!</string>
-    <string name="camera_preset_label">SAMPLE RECEIPT PRESETS</string>
-    <string name="camera_preset_coffee">Artisan Coffee &amp; Pastry</string>
-    <string name="camera_preset_mart">Minimarket Daily Groceries</string>
-    <string name="camera_preset_fuel">Pertamina Fuel Station</string>
+    <string name="camera_scan_unavailable">No data was extracted. Enter the transaction manually.</string>
+    <string name="camera_guide_scanning">Scanning receipt items &amp; total amountâ€¦</string>
     <string name="camera_action_gallery">Gallery</string>
     <string name="camera_action_retake">Retake</string>
     <string name="camera_action_use_receipt">Continue to Record</string>
-    <string name="camera_ocr_detected_badge">98% Match • AI OCR</string>
-    <string name="camera_ocr_merchant_label">Detected Merchant / Title</string>
-    <string name="camera_ocr_total_label">EXTRACTED TOTAL</string>
 
     <!-- Notification Screen -->
     <string name="notifications_title">Notifications</string>
@@ -357,5 +347,57 @@
     <string name="notifications_detail_status">Status</string>
     <string name="notifications_status_unread">Unread</string>
     <string name="notifications_status_read">Read</string>
-    <string name="notifications_action_reset_demo">Restore Sample</string>
+    <string name="notification_listener_service_label">MoneyTracker notification capture</string>
+    <string name="notification_access_title">Notification Access</string>
+    <string name="notification_access_status_active">Active</string>
+    <string name="notification_access_status_inactive">Not granted</string>
+    <string name="notification_access_inactive_hint">Access is off. Open Android settings to allow MoneyTracker to read notifications.</string>
+    <string name="notification_access_explanation">MoneyTracker can read notifications from supported banking and e-wallet apps to detect transactions. Notification content may include sensitive financial details such as balances and amounts.</string>
+    <string name="notification_access_privacy_note">Captured notifications stay on this device, are kept separate from your transactions, and are never uploaded. Nothing is added to your ledger automatically.</string>
+    <string name="notification_access_captured_count">%1$d notifications captured on this device</string>
+    <string name="notification_access_captured_count_zero">No notifications captured yet</string>
+    <string name="notification_access_capture_switch_title">Capture notifications</string>
+    <string name="notification_access_capture_switch_subtitle">Turn off to stop saving new notification content.</string>
+    <string name="notification_access_open_settings">Open Notification Access Settings</string>
+    <string name="notification_access_manage_settings">Manage Notification Access</string>
+    <string name="notification_access_clear">Delete captured data</string>
+    <string name="candidate_queue_title">Review Queue</string>
+    <string name="candidate_queue_subtitle">Transactions detected from supported banking and e-wallet notifications. Nothing is added to your ledger until you confirm it.</string>
+    <string name="candidate_count_format">%1$d waiting for review</string>
+    <string name="candidate_empty">No transactions to review</string>
+    <string name="candidate_empty_hint">Detected transactions will appear here for confirmation.</string>
+    <string name="candidate_review">Review</string>
+    <string name="candidate_reject">Dismiss</string>
+    <string name="candidate_confirm_title">Confirm Transaction</string>
+    <string name="candidate_confirm_action">Add Transaction</string>
+    <string name="candidate_confirmed">Transaction added to your ledger</string>
+    <string name="candidate_rejected">Candidate dismissed</string>
+    <string name="candidate_confirm_failed">Could not add the transaction</string>
+    <string name="candidate_not_confirmable">Not enough information to add this automatically. Dismiss it and record it manually.</string>
+    <string name="candidate_transfer_not_supported">Wallet transfers cannot be confirmed automatically yet because the destination wallet is unknown.</string>
+    <string name="candidate_source_unknown">Supported app</string>
+    <string name="candidate_source_label">Source</string>
+    <string name="candidate_date_label">Date</string>
+    <string name="candidate_category_label">Category</string>
+    <string name="candidate_reference_label">Reference</string>
+    <string name="candidate_description_label">Description</string>
+    <string name="candidate_confidence_label">Confidence</string>
+    <string name="candidate_preview_label">Notification</string>
+    <string name="candidate_wallet_label">Wallet</string>
+    <string name="candidate_wallet_help">Balances update only after the transaction is added.</string>
+    <string name="candidate_no_wallet">Select a wallet first</string>
+    <string name="candidate_no_wallets">No wallets available</string>
+    <string name="candidate_amount_unknown">Amount not recognized</string>
+    <string name="candidate_kind_expense">Expense</string>
+    <string name="candidate_kind_income">Income</string>
+    <string name="candidate_kind_refund">Refund</string>
+    <string name="candidate_kind_transfer">Transfer</string>
+    <string name="candidate_kind_unknown">Unknown</string>
+    <string name="candidate_confidence_high">High confidence</string>
+    <string name="candidate_confidence_medium">Medium confidence</string>
+    <string name="candidate_confidence_low">Low confidence</string>
+    <string name="candidate_confidence_none">Unverified</string>
+    <string name="candidate_open_queue">Review detected transactions</string>
+    <string name="candidate_open_queue_count">%1$d transaction(s) waiting for confirmation</string>
+    <string name="candidate_none_detected">No detected transactions yet</string>
 </resources>

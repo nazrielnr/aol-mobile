@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -65,9 +66,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aol.moneytracker.R
+import com.aol.moneytracker.MoneyTrackerApp
+import com.aol.moneytracker.TransactionCandidatesActivity
 import com.aol.moneytracker.domain.model.Category
 import com.aol.moneytracker.domain.model.Transaction
 import com.aol.moneytracker.domain.model.TransactionType
+import com.aol.moneytracker.notification.NotificationAccessManager
+import com.aol.moneytracker.notification.NotificationCapturePreferences
 import com.aol.moneytracker.presentation.components.EmptyStateView
 import com.aol.moneytracker.presentation.components.FinLogoCircleBadge
 import com.aol.moneytracker.presentation.components.StandardModalBottomSheet
@@ -80,6 +85,10 @@ import com.aol.moneytracker.util.AppLanguage
 import com.aol.moneytracker.util.CurrencyFormatter
 import com.aol.moneytracker.util.DateFormatter
 import com.aol.moneytracker.util.LanguageManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class NotificationCategory {
     TRANSACTION,
@@ -140,7 +149,6 @@ object NotificationStateHolder {
     fun ensureInitialized() {
         if (!initialized) {
             initialized = true
-            notifications.addAll(buildDefaultNotifications())
         }
     }
 
@@ -173,12 +181,6 @@ object NotificationStateHolder {
     fun deleteNotification(id: String) {
         ensureInitialized()
         notifications.removeAll { it.id == id }
-    }
-
-    fun restoreDefaultNotifications() {
-        initialized = true
-        notifications.clear()
-        notifications.addAll(buildDefaultNotifications())
     }
 
     /**
@@ -250,148 +252,6 @@ object NotificationStateHolder {
         }
     }
 
-    private fun buildDefaultNotifications(): List<AppNotification> {
-        val now = System.currentTimeMillis()
-        val oneHour = 3600_000L
-        val oneDay = 86400_000L
-
-        return listOf(
-            // HARI INI (3 Unread)
-            AppNotification(
-                id = "notif_fuel_bca",
-                titleId = "Isi Bahan Bakar Mobil",
-                titleEn = "Car Fuel Refill",
-                messageId = "Pembayaran Rp 250.000 di SPBU Shell Gatot Subroto tercatat pada kategori Transportasi.",
-                messageEn = "Payment of Rp 250.000 at Shell Gatot Subroto recorded under Transportation.",
-                tagId = "Transportasi",
-                tagEn = "Transportation",
-                category = NotificationCategory.TRANSACTION,
-                iconKey = "directions_car",
-                timestampMillis = now - (2 * oneHour),
-                isRead = false,
-                amount = 250_000L,
-                transactionType = TransactionType.EXPENSE,
-                walletProviderKey = "bca",
-                walletLabel = "Bank BCA",
-                walletCategoryLabel = "Rekening Utama",
-                locationLabel = "SPBU Shell • Gatot Subroto"
-            ),
-            AppNotification(
-                id = "notif_ocr_coffee",
-                titleId = "Makan Siang & Kopi",
-                titleEn = "Lunch & Coffee",
-                messageId = "Transaksi Rp 55.000 dari pindai struk berhasil disimpan ke GoPay.",
-                messageEn = "Receipt transaction of Rp 55.000 has been saved to GoPay.",
-                tagId = "Makanan & Minuman",
-                tagEn = "Food & Drink",
-                category = NotificationCategory.TRANSACTION,
-                iconKey = "restaurant",
-                timestampMillis = now - (4 * oneHour),
-                isRead = false,
-                amount = 55_000L,
-                transactionType = TransactionType.EXPENSE,
-                walletProviderKey = "gopay",
-                walletLabel = "GoPay",
-                walletCategoryLabel = "Kebutuhan Harian",
-                locationLabel = "Kopi Kenangan • Grand Indonesia"
-            ),
-            AppNotification(
-                id = "notif_insight_weekly",
-                titleId = "Ringkasan Arus Kas Minggu Ini",
-                titleEn = "Weekly Cash Flow Summary",
-                messageId = "Pengeluaran minggu ini lebih hemat Rp 50.000 dibanding minggu lalu. Rasio tabungan berada di 68%.",
-                messageEn = "Weekly spending is Rp 50.000 lower than last week. Your savings rate is at 68%.",
-                tagId = "Ringkasan Keuangan",
-                tagEn = "Financial Summary",
-                category = NotificationCategory.INSIGHT,
-                iconKey = "insight",
-                timestampMillis = now - (6 * oneHour),
-                isRead = false
-            ),
-
-            // KEMARIN (Read)
-            AppNotification(
-                id = "notif_bills_mandiri",
-                titleId = "Tagihan Internet & Listrik",
-                titleEn = "Internet & Electricity Bill",
-                messageId = "Pembayaran tagihan bulanan Rp 420.000 melalui Bank Mandiri telah tercatat.",
-                messageEn = "Monthly bill payment of Rp 420.000 via Bank Mandiri has been recorded.",
-                tagId = "Tagihan & Utilitas",
-                tagEn = "Bills & Utilities",
-                category = NotificationCategory.TRANSACTION,
-                iconKey = "receipt_long",
-                timestampMillis = now - (1 * oneDay) - (2 * oneHour),
-                isRead = true,
-                amount = 420_000L,
-                transactionType = TransactionType.EXPENSE,
-                walletProviderKey = "mandiri",
-                walletLabel = "Bank Mandiri",
-                walletCategoryLabel = "Tabungan"
-            ),
-            AppNotification(
-                id = "notif_budget_shopping",
-                titleId = "Batas Anggaran Belanja",
-                titleEn = "Shopping Budget Alert",
-                messageId = "Pengeluaran kategori Belanja bulan ini mencapai Rp 915.000 (76% dari anggaran bulanan).",
-                messageEn = "Shopping expenses this month reached Rp 915.000 (76% of monthly budget).",
-                tagId = "Anggaran",
-                tagEn = "Budget",
-                category = NotificationCategory.REMINDER,
-                iconKey = "shopping_bag",
-                timestampMillis = now - (1 * oneDay) - (5 * oneHour),
-                isRead = true,
-                amount = 915_000L,
-                transactionType = TransactionType.EXPENSE,
-                locationLabel = "Ranch Market • Pondok Indah"
-            ),
-            AppNotification(
-                id = "notif_daily_reminder",
-                titleId = "Pengingat Catat Transaksi",
-                titleEn = "Daily Transaction Reminder",
-                messageId = "Jangan lupa catat pengeluaran tunai hari ini agar saldo dompet tetap akurat.",
-                messageEn = "Remember to log your cash expenses today to keep your wallet balances accurate.",
-                tagId = "Pengingat Harian",
-                tagEn = "Daily Reminder",
-                category = NotificationCategory.REMINDER,
-                iconKey = "reminder",
-                timestampMillis = now - (1 * oneDay) - (7 * oneHour),
-                isRead = true
-            ),
-
-            // 2 HARI LALU (Read)
-            AppNotification(
-                id = "notif_freelance_income",
-                titleId = "Proyek Mobile App Freelance",
-                titleEn = "Mobile App Freelance Project",
-                messageId = "Pemasukan termin 1 sebesar Rp 3.000.000 telah ditambahkan ke saldo Bank BCA.",
-                messageEn = "Phase 1 payment of Rp 3.000.000 has been added to your Bank BCA balance.",
-                tagId = "Pemasukan",
-                tagEn = "Income",
-                category = NotificationCategory.TRANSACTION,
-                iconKey = "laptop_mac",
-                timestampMillis = now - (2 * oneDay) - (3 * oneHour),
-                isRead = true,
-                amount = 3_000_000L,
-                transactionType = TransactionType.INCOME,
-                walletProviderKey = "bca",
-                walletLabel = "Bank BCA",
-                walletCategoryLabel = "Rekening Utama"
-            ),
-            AppNotification(
-                id = "notif_cloud_backup",
-                titleId = "Cadangan Data Tersimpan",
-                titleEn = "Data Backup Completed",
-                messageId = "Riwayat transaksi dan pengaturan dompet telah dicadangkan ke penyimpanan perangkat.",
-                messageEn = "Transaction history and wallet settings have been backed up.",
-                tagId = "Cadangan Data",
-                tagEn = "Data Backup",
-                category = NotificationCategory.REMINDER,
-                iconKey = "cloud_backup",
-                timestampMillis = now - (2 * oneDay) - (8 * oneHour),
-                isRead = true
-            )
-        )
-    }
 }
 
 @Composable
@@ -426,6 +286,17 @@ fun NotificationScreen(
     }
 
     val listState = rememberLazyListState()
+
+    val context = LocalContext.current
+    val app = remember(context) { context.applicationContext as? MoneyTrackerApp }
+    val hasAccess by NotificationAccessManager.hasAccess.collectAsState()
+    val captureEnabled by NotificationCapturePreferences.enabled.collectAsState()
+    val capturedCount by remember(app) {
+        app?.capturedNotificationRepository?.observeCount() ?: flowOf(0)
+    }.collectAsState(initial = 0)
+    val pendingCandidateCount by remember(app) {
+        app?.transactionCandidateRepository?.observePendingCount() ?: flowOf(0)
+    }.collectAsState(initial = 0)
 
     UniversalSubScreenScaffold(
         title = stringResource(R.string.notifications_title),
@@ -473,6 +344,35 @@ fun NotificationScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding
         ) {
+            // 0. Notification access onboarding / status (additive, keeps the list below unchanged)
+            item(key = "notification_access_onboarding") {
+                NotificationAccessOnboardingCard(
+                    hasAccess = hasAccess,
+                    captureEnabled = captureEnabled,
+                    capturedCount = capturedCount,
+                    pendingCandidateCount = pendingCandidateCount,
+                    onOpenSettings = {
+                        NotificationAccessManager.openSettings(context)
+                    },
+                    onToggleCapture = { enabled ->
+                        NotificationCapturePreferences.setEnabled(context, enabled)
+                    },
+                    onClearCaptured = {
+                        val target = app
+                        if (target != null) {
+                            target.applicationScope.launch {
+                                withContext(Dispatchers.IO) {
+                                    target.capturedNotificationRepository.clearAll()
+                                }
+                            }
+                        }
+                    },
+                    onOpenReviewQueue = {
+                        TransactionCandidatesActivity.start(context)
+                    }
+                )
+            }
+
             // 1. Clean Filter Pills Row (Directly at top, no redundant summary banner card)
             item(key = "notif_filter_pills") {
                 LazyRow(
@@ -511,34 +411,6 @@ fun NotificationScreen(
                     }
                     EmptyStateView(message = emptyMsg)
 
-                    if (notifications.isEmpty()) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            OutlinedButton(
-                                onClick = { NotificationStateHolder.restoreDefaultNotifications() },
-                                shape = CircleShape,
-                                border = BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Refresh,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.notifications_action_reset_demo),
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                )
-                            }
-                        }
-                    }
                 }
             } else {
                 groupedNotifications.entries.forEachIndexed { index, (dateGroup, itemsInGroup) ->
@@ -874,7 +746,7 @@ private fun NotificationItemCard(
                         if (notification.amount != null) {
                             val isIncome = notification.transactionType == TransactionType.INCOME
                             val prefix = when {
-                                notification.isTransfer -> "⇄ "
+                                notification.isTransfer -> "â‡„ "
                                 isIncome -> "+ "
                                 else -> "- "
                             }
@@ -1019,7 +891,7 @@ private fun NotificationDetailBottomSheet(
                 Spacer(modifier = Modifier.height(12.dp))
                 val isIncome = notification.transactionType == TransactionType.INCOME
                 val prefix = when {
-                    notification.isTransfer -> "⇄ "
+                    notification.isTransfer -> "â‡„ "
                     isIncome -> "+ "
                     else -> "- "
                 }

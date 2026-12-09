@@ -95,8 +95,8 @@ import com.aol.moneytracker.presentation.components.TransactionRichMetaCodec
 import com.aol.moneytracker.presentation.components.UniversalSubScreenScaffold
 import com.aol.moneytracker.presentation.components.getCategoryColor
 import com.aol.moneytracker.presentation.components.getCategoryIcon
-import com.aol.moneytracker.presentation.screens.wallet.TransactionWalletMeta
 import com.aol.moneytracker.presentation.screens.wallet.WalletItem
+import com.aol.moneytracker.presentation.screens.wallet.WalletTransferPolicy
 import com.aol.moneytracker.presentation.screens.wallet.bankWithCustomBracket
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
 import com.aol.moneytracker.util.CurrencyFormatter
@@ -136,7 +136,7 @@ fun AddTransactionScreen(
         } else {
             com.aol.moneytracker.presentation.components.TransactionRichMeta(
                 items = emptyList(),
-                location = TransactionRichMetaCodec.presetLocations.first(),
+                location = null,
                 plainNote = ""
             )
         }
@@ -156,7 +156,7 @@ fun AddTransactionScreen(
     var selectedLocation by remember {
         mutableStateOf(
             if (isTransferMode) null
-            else (initialRichMeta.location ?: TransactionRichMetaCodec.presetLocations.first())
+            else initialRichMeta.location
         )
     }
 
@@ -215,6 +215,7 @@ fun AddTransactionScreen(
     val isInsufficientBalance = isExpenseOrTransfer && parsedAmount > 0L && parsedAmount > effectiveAvailableBalance
     val isValid = parsedAmount > 0L &&
         (isTransferMode || title.isNotBlank()) &&
+        (!isTransferMode || WalletTransferPolicy.hasDistinctWallets(selectedWallet.id, selectedToWallet.id)) &&
         !isInsufficientBalance
 
     val selectedCategory = Category.findCategory(selectedCategoryId, type)
@@ -266,22 +267,12 @@ fun AddTransactionScreen(
                 Button(
                     onClick = {
                         if (isValid) {
-                            val fromName = selectedWallet.bankWithCustomBracket(context)
                             val toName = selectedToWallet.bankWithCustomBracket(context)
 
-                            val encodedCategoryName = if (isTransferMode) {
-                                TransactionWalletMeta.encodeTransfer(
-                                    fromWallet = selectedWallet,
-                                    toWallet = selectedToWallet,
-                                    fromName = fromName,
-                                    toName = toName
-                                )
+                            val plainCategoryName = if (isTransferMode) {
+                                context.getString(R.string.wallet_action_transfer)
                             } else {
-                                TransactionWalletMeta.encodeNormal(
-                                    wallet = selectedWallet,
-                                    walletDisplayName = fromName,
-                                    localizedCategoryName = context.getString(selectedCategory.nameRes)
-                                )
+                                context.getString(selectedCategory.nameRes)
                             }
 
                             val finalTitle = if (isTransferMode && title.isBlank()) {
@@ -306,9 +297,11 @@ fun AddTransactionScreen(
                                 amount = parsedAmount,
                                 type = if (isTransferMode) TransactionType.EXPENSE else type,
                                 categoryId = if (isTransferMode) "transfer" else selectedCategoryId,
-                                categoryName = encodedCategoryName,
+                                categoryName = plainCategoryName,
                                 dateMillis = dateMillis,
-                                note = encodedNote
+                                note = encodedNote,
+                                walletId = selectedWallet.id,
+                                toWalletId = if (isTransferMode) selectedToWallet.id else null
                             )
                             onSave(transaction)
                         }
@@ -980,11 +973,12 @@ fun AddTransactionScreen(
 
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            val currentLoc = selectedLocation ?: TransactionRichMetaCodec.presetLocations.first()
-                            TransactionLocationMapCard(
-                                location = currentLoc,
-                                onClick = { isLocationSheetOpen = true }
-                            )
+                            selectedLocation?.let { currentLoc ->
+                                TransactionLocationMapCard(
+                                    location = currentLoc,
+                                    onClick = { isLocationSheetOpen = true }
+                                )
+                            }
                         }
                     }
                 }
@@ -1235,7 +1229,7 @@ fun AddTransactionScreen(
     // Modal 5: Pilih / Ubah Lokasi Pembayaran (Maps)
     if (isLocationSheetOpen) {
         TxLocationPickerSheet(
-            currentLocation = selectedLocation ?: TransactionRichMetaCodec.presetLocations.first(),
+            currentLocation = selectedLocation,
             onSelectLocation = { newLoc ->
                 selectedLocation = newLoc
                 isLocationSheetOpen = false
@@ -2346,19 +2340,19 @@ private fun TxPurchasedItemEditorSheet(
 
 @Composable
 private fun TxLocationPickerSheet(
-    currentLocation: TransactionLocationData,
+    currentLocation: TransactionLocationData?,
     onSelectLocation: (TransactionLocationData) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var placeName by remember(currentLocation) { mutableStateOf(currentLocation.placeName) }
-    var address by remember(currentLocation) { mutableStateOf(currentLocation.address) }
-    var lat by remember(currentLocation) { mutableStateOf(currentLocation.latitude) }
-    var lng by remember(currentLocation) { mutableStateOf(currentLocation.longitude) }
+    var placeName by remember(currentLocation) { mutableStateOf(currentLocation?.placeName.orEmpty()) }
+    var address by remember(currentLocation) { mutableStateOf(currentLocation?.address.orEmpty()) }
+    var lat by remember(currentLocation) { mutableStateOf(currentLocation?.latitude ?: 0.0) }
+    var lng by remember(currentLocation) { mutableStateOf(currentLocation?.longitude ?: 0.0) }
 
     val previewLoc = remember(placeName, address, lat, lng) {
         TransactionLocationData(
-            placeName = placeName.ifBlank { "Lokasi Transaksi" },
-            address = address.ifBlank { "Jakarta, Indonesia" },
+            placeName = placeName,
+            address = address,
             latitude = lat,
             longitude = lng
         )
@@ -2418,10 +2412,9 @@ private fun TxLocationPickerSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            TransactionLocationMapCard(
-                location = previewLoc,
-                mapHeight = 110.dp
-            )
+            if (lat != 0.0 || lng != 0.0) {
+                TransactionLocationMapCard(location = previewLoc, mapHeight = 110.dp)
+            }
 
             OutlinedTextField(
                 value = placeName,
@@ -2441,90 +2434,6 @@ private fun TxLocationPickerSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            TxFieldHeader(
-                icon = Icons.Outlined.LocationOn,
-                title = "Pilih Lokasi Cepat"
-            )
-
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    TransactionRichMetaCodec.presetLocations.forEachIndexed { idx, preset ->
-                        val isSelected = preset.placeName.equals(placeName, ignoreCase = true)
-                        Surface(
-                            onClick = {
-                                placeName = preset.placeName
-                                address = preset.address
-                                lat = preset.latitude
-                                lng = preset.longitude
-                            },
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                            } else {
-                                Color.Transparent
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.LocationOn,
-                                    contentDescription = null,
-                                    tint = if (isSelected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = preset.placeName,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                            fontSize = 13.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = preset.address,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                        if (idx < TransactionRichMetaCodec.presetLocations.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                                thickness = 0.6.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f)
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }

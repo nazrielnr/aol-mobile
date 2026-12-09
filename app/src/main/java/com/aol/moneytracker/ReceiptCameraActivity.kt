@@ -16,15 +16,14 @@ import androidx.compose.ui.Modifier
 import com.aol.moneytracker.domain.model.Category
 import com.aol.moneytracker.domain.model.Transaction
 import com.aol.moneytracker.presentation.screens.camera.ReceiptCameraScreen
-import com.aol.moneytracker.presentation.screens.wallet.TransactionWalletMeta
 import com.aol.moneytracker.presentation.screens.wallet.WalletStateHolder
-import com.aol.moneytracker.presentation.screens.wallet.bankWithCustomBracket
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
 import com.aol.moneytracker.util.LanguageManager
 import com.aol.moneytracker.util.ProvideAppLanguage
 import com.aol.moneytracker.util.ThemeManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ReceiptCameraActivity : ComponentActivity() {
 
@@ -37,6 +36,7 @@ class ReceiptCameraActivity : ComponentActivity() {
         enableEdgeToEdge()
         WalletStateHolder.ensureInitialized(this)
         val app = applicationContext as MoneyTrackerApp
+        var isSavingReceipt = false
 
         setContent {
             val isDarkMode by ThemeManager.isDarkMode.collectAsState()
@@ -49,49 +49,49 @@ class ReceiptCameraActivity : ComponentActivity() {
                     ) {
                         ReceiptCameraScreen(
                             onBackClick = { finish() },
-                            onEditReceipt = { title, amount, type, categoryId, note ->
-                                AddTransactionActivity.startCreate(
-                                    context = this@ReceiptCameraActivity,
-                                    initialTitle = title,
-                                    initialAmount = amount,
-                                    initialType = type,
-                                    initialCategoryId = categoryId,
-                                    initialNote = note
-                                )
-                                finish()
-                            },
-                            onSaveReceipt = { title, amount, type, categoryId, note ->
+                            onSaveReceipt = { title, amount, type, categoryId, note, dateMillis ->
+                                if (isSavingReceipt) return@ReceiptCameraScreen
+                                isSavingReceipt = true
+
                                 val primaryWallet = WalletStateHolder.wallets.firstOrNull()
                                 val catObj = Category.findCategory(categoryId, type)
-                                val localizedCatName = getString(catObj.nameRes)
-                                val encodedCategoryName = if (primaryWallet != null) {
-                                    TransactionWalletMeta.encodeNormal(
-                                        wallet = primaryWallet,
-                                        walletDisplayName = primaryWallet.bankWithCustomBracket(this@ReceiptCameraActivity),
-                                        localizedCategoryName = localizedCatName
-                                    )
-                                } else {
-                                    localizedCatName
-                                }
                                 val newTx = Transaction(
                                     title = title,
                                     amount = amount,
                                     type = type,
                                     categoryId = categoryId,
-                                    categoryName = encodedCategoryName,
-                                    dateMillis = System.currentTimeMillis(),
-                                    note = note
+                                    categoryName = getString(catObj.nameRes),
+                                    dateMillis = dateMillis,
+                                    note = note,
+                                    walletId = primaryWallet?.id
                                 )
-                                WalletStateHolder.applyTransactionEffect(this@ReceiptCameraActivity, newTx)
-                                app.applicationScope.launch(Dispatchers.IO) {
-                                    app.repository.insertTransaction(newTx)
+                                app.applicationScope.launch {
+                                    val result = runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            app.repository.insertTransaction(newTx)
+                                        }
+                                    }
+                                    val insertedId = result.getOrNull()
+                                    if (insertedId != null) {
+                                        WalletStateHolder.applyTransactionEffect(
+                                            this@ReceiptCameraActivity,
+                                            newTx.copy(id = insertedId)
+                                        )
+                                        Toast.makeText(
+                                            this@ReceiptCameraActivity,
+                                            getString(R.string.snackbar_transaction_saved, newTx.title),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        finish()
+                                    } else {
+                                        isSavingReceipt = false
+                                        Toast.makeText(
+                                            this@ReceiptCameraActivity,
+                                            R.string.error_transaction_save_failed,
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
                                 }
-                                Toast.makeText(
-                                    this@ReceiptCameraActivity,
-                                    getString(R.string.snackbar_transaction_saved, newTx.title),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                finish()
                             }
                         )
                     }

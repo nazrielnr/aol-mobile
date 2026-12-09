@@ -77,7 +77,6 @@ import com.aol.moneytracker.domain.model.Transaction
 import com.aol.moneytracker.domain.model.TransactionType
 import com.aol.moneytracker.presentation.screens.wallet.TransactionWalletMeta
 import com.aol.moneytracker.presentation.screens.wallet.WalletStateHolder
-import com.aol.moneytracker.presentation.screens.wallet.bankWithCustomBracket
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
 import com.aol.moneytracker.util.CurrencyFormatter
 import com.aol.moneytracker.util.DateFormatter
@@ -122,52 +121,13 @@ data class TransactionRichMeta(
  * Encodes and decodes `TransactionRichMeta` inside `Transaction.note` so that:
  * 1. Camera Scan, Voice Input, Full-Screen Add/Edit Transaction, and Transaction Detail
  *    all share the exact same structured items & Maps location data.
- * 2. Existing/seeded transactions automatically receive realistic fallback Maps & itemized data.
+ * 2. Existing transactions without rich metadata remain unchanged and show no invented details.
  */
 object TransactionRichMetaCodec {
     private const val META_PREFIX = "@meta2:"
     private const val SECTION_SEP = "||"
     private const val ITEM_SEP = ";;"
     private const val FIELD_SEP = "::"
-
-    val presetLocations = listOf(
-        TransactionLocationData(
-            placeName = "Kopi Kenangan • Grand Indonesia",
-            address = "Jl. M.H. Thamrin No.1, Menteng, Jakarta Pusat",
-            latitude = -6.1952,
-            longitude = 106.8213
-        ),
-        TransactionLocationData(
-            placeName = "Indomaret Point • Sudirman",
-            address = "Jl. Jend. Sudirman Kav. 52, Senayan, Jakarta Selatan",
-            latitude = -6.2246,
-            longitude = 106.8096
-        ),
-        TransactionLocationData(
-            placeName = "SPBU Shell • Gatot Subroto",
-            address = "Jl. Gatot Subroto Kav. 38, Kuningan, Jakarta Selatan",
-            latitude = -6.2381,
-            longitude = 106.8254
-        ),
-        TransactionLocationData(
-            placeName = "Ranch Market • Pondok Indah",
-            address = "Jl. Metro Pondok Indah, Kebayoran Lama, Jakarta Selatan",
-            latitude = -6.2655,
-            longitude = 106.7843
-        ),
-        TransactionLocationData(
-            placeName = "Kawasan Kuliner SCBD",
-            address = "Jl. Jend. Sudirman Kav. 52-53, SCBD, Jakarta Selatan",
-            latitude = -6.2271,
-            longitude = 106.8086
-        ),
-        TransactionLocationData(
-            placeName = "Central Park Mall • Tanjung Duren",
-            address = "Jl. Letjen S. Parman Kav. 28, Jakarta Barat",
-            latitude = -6.1774,
-            longitude = 106.7907
-        )
-    )
 
     private fun sanitize(input: String): String {
         return input
@@ -239,9 +199,9 @@ object TransactionRichMetaCodec {
                 val lp = locRaw.split(FIELD_SEP)
                 val pName = lp.getOrNull(0).orEmpty()
                 val addr = lp.getOrNull(1).orEmpty()
-                val lat = lp.getOrNull(2)?.toDoubleOrNull() ?: -6.2088
-                val lng = lp.getOrNull(3)?.toDoubleOrNull() ?: 106.8456
-                if (pName.isNotBlank()) {
+                val lat = lp.getOrNull(2)?.toDoubleOrNull()
+                val lng = lp.getOrNull(3)?.toDoubleOrNull()
+                if (pName.isNotBlank() && lat != null && lng != null) {
                     TransactionLocationData(pName, addr, lat, lng)
                 } else null
             } else null
@@ -258,7 +218,7 @@ object TransactionRichMetaCodec {
 
             return TransactionRichMeta(
                 items = items,
-                location = if (isTransfer) null else (location ?: inferLocation(title, categoryId, type)),
+                location = if (isTransfer) null else location,
                 plainNote = plainNote
             )
         }
@@ -271,96 +231,13 @@ object TransactionRichMetaCodec {
             )
         }
 
-        val inferredLoc = inferLocation(title, categoryId, type)
-        val inferredItems = inferItems(title, amount, categoryId, type)
         return TransactionRichMeta(
-            items = inferredItems,
-            location = inferredLoc,
+            items = emptyList(),
+            location = null,
             plainNote = rawNote
         )
     }
 
-    fun inferLocation(
-        title: String,
-        categoryId: String?,
-        type: TransactionType
-    ): TransactionLocationData {
-        val lower = title.lowercase(Locale.ROOT)
-        return when {
-            lower.contains("kopi") || lower.contains("coffee") || lower.contains("cafe") ->
-                presetLocations[0]
-            lower.contains("indomaret") || lower.contains("alfamart") || lower.contains("mart") ->
-                presetLocations[1]
-            lower.contains("shell") || lower.contains("bensin") || lower.contains("pertamax") || lower.contains("fuel") ->
-                presetLocations[2]
-            lower.contains("supermarket") || lower.contains("belanja") || categoryId == "shopping" ->
-                presetLocations[3]
-            lower.contains("makan") || lower.contains("lunch") || lower.contains("dinner") || categoryId == "food" ->
-                presetLocations[4]
-            type == TransactionType.INCOME ->
-                TransactionLocationData(
-                    placeName = "Gedung Menara BCA • Thamrin",
-                    address = "Jl. M.H. Thamrin No.1, Menteng, Jakarta Pusat",
-                    latitude = -6.1950,
-                    longitude = 106.8227
-                )
-            else -> presetLocations[5]
-        }
-    }
-
-    fun inferItems(
-        title: String,
-        amount: Long,
-        categoryId: String?,
-        type: TransactionType
-    ): List<PurchasedItem> {
-        if (amount <= 0L || type == TransactionType.INCOME) return emptyList()
-        val lower = title.lowercase(Locale.ROOT)
-        return when {
-            lower.contains("makan") && lower.contains("kopi") && amount >= 25_000L -> {
-                val coffeePrice = (amount * 35 / 100 / 500) * 500
-                val foodPrice = amount - coffeePrice
-                listOf(
-                    PurchasedItem("Paket Makan Siang", 1, foodPrice),
-                    PurchasedItem("Es Kopi Susu", 1, coffeePrice)
-                )
-            }
-            lower.contains("kopi") && amount >= 40_000L -> {
-                val first = (amount * 55 / 100 / 500) * 500
-                val second = amount - first
-                listOf(
-                    PurchasedItem("Es Kopi Kenangan Mantan (L)", 1, first),
-                    PurchasedItem("Butter Croissant", 1, second)
-                )
-            }
-            lower.contains("bensin") || lower.contains("pertamax") || lower.contains("shell") -> {
-                listOf(
-                    PurchasedItem(title.ifBlank { "Pengisian BBM" }, 1, amount)
-                )
-            }
-            lower.contains("belanja") || lower.contains("supermarket") || lower.contains("indomaret") -> {
-                if (amount >= 60_000L) {
-                    val p1 = (amount * 40 / 100 / 500) * 500
-                    val p2 = (amount * 35 / 100 / 500) * 500
-                    val p3 = amount - p1 - p2
-                    listOf(
-                        PurchasedItem("Beras & Kebutuhan Pokok", 1, p1),
-                        PurchasedItem("Susu Segar & Minuman", 1, p2),
-                        PurchasedItem("Roti & Camilan", 1, p3)
-                    )
-                } else {
-                    listOf(PurchasedItem(title.ifBlank { "Item Belanja" }, 1, amount))
-                }
-            }
-            else -> listOf(
-                PurchasedItem(
-                    name = title.ifBlank { "Item Transaksi" },
-                    qty = 1,
-                    unitPrice = amount
-                )
-            )
-        }
-    }
 }
 
 /**
@@ -595,7 +472,7 @@ fun TransactionDetailBottomSheet(
 
             // 2. Large Formatted Amount
             val prefix = when {
-                isTransfer -> "⇄ "
+                isTransfer -> "â‡„ "
                 isIncome -> "+ "
                 else -> "- "
             }
@@ -1266,24 +1143,16 @@ fun TransactionConfirmationBottomSheet(
     val localizedCatName = stringResource(category.nameRes)
 
     val previewTransaction = remember(title, amount, type, categoryId, note, primaryWallet, localizedCatName) {
-        val encodedCategoryName = if (primaryWallet != null) {
-            TransactionWalletMeta.encodeNormal(
-                wallet = primaryWallet,
-                walletDisplayName = primaryWallet.bankWithCustomBracket(context),
-                localizedCategoryName = localizedCatName
-            )
-        } else {
-            localizedCatName
-        }
         Transaction(
             id = 0L,
             title = title,
             amount = amount,
             type = type,
             categoryId = categoryId,
-            categoryName = encodedCategoryName,
+            categoryName = localizedCatName,
             dateMillis = System.currentTimeMillis(),
-            note = note
+            note = note,
+            walletId = primaryWallet?.id
         )
     }
 

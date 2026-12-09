@@ -3,6 +3,7 @@ package com.aol.moneytracker
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.aol.moneytracker.domain.model.Transaction
 import com.aol.moneytracker.domain.model.TransactionType
+import com.aol.moneytracker.presentation.screens.notification.NotificationStateHolder
 import com.aol.moneytracker.presentation.screens.wallet.TransferWalletScreen
 import com.aol.moneytracker.presentation.screens.wallet.WalletStateHolder
 import com.aol.moneytracker.presentation.screens.wallet.bankWithCustomBracket
@@ -23,6 +25,7 @@ import com.aol.moneytracker.util.ProvideAppLanguage
 import com.aol.moneytracker.util.ThemeManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class TransferWalletActivity : ComponentActivity() {
 
@@ -42,6 +45,7 @@ class TransferWalletActivity : ComponentActivity() {
         }
 
         val app = applicationContext as MoneyTrackerApp
+        var isSubmitting = false
 
         setContent {
             val isDarkMode by ThemeManager.isDarkMode.collectAsState()
@@ -56,17 +60,23 @@ class TransferWalletActivity : ComponentActivity() {
                             wallets = wallets,
                             onBackClick = { finish() },
                             onConfirmTransfer = { fromWallet, toWallet, amount, note ->
-                                val fromName = fromWallet.bankWithCustomBracket(this@TransferWalletActivity)
+                                if (isSubmitting) return@TransferWalletScreen
+                                isSubmitting = true
+
                                 val toName = toWallet.bankWithCustomBracket(this@TransferWalletActivity)
 
-                                // 1. Update wallet balances in state holder
-                                WalletStateHolder.transferBalance(
-                                    fromId = fromWallet.id,
-                                    toId = toWallet.id,
-                                    amount = amount
-                                )
+                                // Validate against the ledger-derived balance before
+                                // writing anything. No balances are mutated directly.
+                                if (!WalletStateHolder.canTransfer(fromWallet.id, toWallet.id, amount)) {
+                                    isSubmitting = false
+                                    Toast.makeText(
+                                        this@TransferWalletActivity,
+                                        R.string.error_transfer_insufficient_balance,
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    return@TransferWalletScreen
+                                }
 
-                                // 2. Record transfer automatically into Transaction History (Room DB)
                                 val transferTitle = if (note.isNotBlank()) {
                                     "Transfer ke $toName ($note)"
                                 } else {
@@ -78,26 +88,41 @@ class TransferWalletActivity : ComponentActivity() {
                                     amount = amount,
                                     type = TransactionType.EXPENSE,
                                     categoryId = "transfer",
-                                    categoryName = com.aol.moneytracker.presentation.screens.wallet.TransactionWalletMeta.encodeTransfer(
-                                        fromWallet = fromWallet,
-                                        toWallet = toWallet,
-                                        fromName = fromName,
-                                        toName = toName
-                                    ),
+                                    categoryName = getString(R.string.wallet_action_transfer),
                                     dateMillis = System.currentTimeMillis(),
-                                    note = note
+                                    note = note,
+                                    walletId = fromWallet.id,
+                                    toWalletId = toWallet.id
                                 )
 
-                                com.aol.moneytracker.presentation.screens.notification.NotificationStateHolder.onTransactionRecorded(
-                                    context = this@TransferWalletActivity,
-                                    transaction = transferTx
-                                )
-
-                                app.applicationScope.launch(Dispatchers.IO) {
-                                    app.repository.insertTransaction(transferTx)
+                                // Inserting the transfer row atomically updates the
+                                // derived balances. If the write fails, nothing moved.
+                                app.applicationScope.launch {
+                                    val result = runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            app.repository.insertTransaction(transferTx)
+                                        }
+                                    }
+                                    if (result.isSuccess) {
+                                        NotificationStateHolder.onTransactionRecorded(
+                                            context = this@TransferWalletActivity,
+                                            transaction = transferTx
+                                        )
+                                        Toast.makeText(
+                                            this@TransferWalletActivity,
+                                            getString(R.string.snackbar_transaction_saved, transferTx.title),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        finish()
+                                    } else {
+                                        isSubmitting = false
+                                        Toast.makeText(
+                                            this@TransferWalletActivity,
+                                            R.string.error_transfer_save_failed,
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
                                 }
-
-                                finish()
                             }
                         )
                     }

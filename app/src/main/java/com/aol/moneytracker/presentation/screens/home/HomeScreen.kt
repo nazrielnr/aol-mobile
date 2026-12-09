@@ -118,7 +118,6 @@ import com.aol.moneytracker.presentation.components.FilterDropdownMenu
 import com.aol.moneytracker.presentation.components.GlobalTopBar
 import com.aol.moneytracker.presentation.components.ModernTransactionCard
 import com.aol.moneytracker.presentation.components.TransactionDetailBottomSheet
-import com.aol.moneytracker.presentation.screens.wallet.WalletStateHolder
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
 import com.aol.moneytracker.util.CurrencyFormatter
 import kotlinx.coroutines.delay
@@ -214,9 +213,8 @@ fun HomeScreen(
 
     // Dynamic space: when comparison pill is absent, hero area shrinks and Your Money slides up.
     // Keep true while isLoading so startup Frame 1 -> Frame 2 never triggers an unwanted 92dp -> 128dp spring animation.
-    val hasComparisonPill = (uiState.isLoading || uiState.transactions.isNotEmpty()) && selectedMonth != allPeriodsText
     val heroSectionHeight by animateDpAsState(
-        targetValue = if (hasComparisonPill) 128.dp else 92.dp,
+        targetValue = 92.dp,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -300,7 +298,6 @@ fun HomeScreen(
         }
     }
 
-    val isSurplus = uiState.summary.balance >= 0
     val appColors = MoneyTrackerTheme.colors
 
     Box(
@@ -418,47 +415,9 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (hasComparisonPill) {
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (isSurplus) Icons.AutoMirrored.Filled.TrendingUp
-                            else Icons.AutoMirrored.Filled.TrendingDown,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        AnimatedComparisonBadgeText(
-                            isSurplus = isSurplus,
-                            isLoading = uiState.isLoading,
-                            initialDelayMillis = 140L,
-                            initialDurationMillis = 1350,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 11.5.sp,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
         }
 
-        // 3. ROUNDED CHILD CONTAINER (Lifts up to topbar + 16dp spacing via GPU translationY — zero re-layout during scroll!)
+        // 3. ROUNDED CHILD CONTAINER (Lifts up to topbar + 16dp spacing via GPU translationY â€” zero re-layout during scroll!)
         Surface(
             modifier = Modifier
                 .fillMaxSize()
@@ -802,7 +761,6 @@ fun HomeScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        WalletStateHolder.revertTransactionEffect(context, tx)
                         viewModel.deleteTransaction(tx.id)
                         transactionToDelete = null
                     }
@@ -1026,46 +984,6 @@ private fun AnimatedRupiahText(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = textAlign,
-            modifier = Modifier.matchParentSize()
-        )
-    }
-}
-
-@Composable
-private fun AnimatedComparisonBadgeText(
-    isSurplus: Boolean,
-    isLoading: Boolean,
-    initialDelayMillis: Long,
-    initialDurationMillis: Int,
-    style: TextStyle,
-    color: Color
-) {
-    val animatedWeeklyComparison = rememberAnimatedAmount(
-        targetValue = 50_000L,
-        isLoading = isLoading,
-        initialDelayMillis = initialDelayMillis,
-        initialDurationMillis = initialDurationMillis
-    )
-    val rawComparisonText = if (isSurplus) {
-        stringResource(R.string.home_comparison_surplus)
-    } else {
-        stringResource(R.string.home_comparison_deficit)
-    }
-    Box(contentAlignment = Alignment.CenterStart) {
-        Text(
-            text = rawComparisonText,
-            style = style,
-            color = Color.Transparent,
-            maxLines = 1
-        )
-        Text(
-            text = rawComparisonText.replace(
-                "Rp 50.000",
-                CurrencyFormatter.formatRupiah(animatedWeeklyComparison)
-            ),
-            style = style,
-            color = color,
-            maxLines = 1,
             modifier = Modifier.matchParentSize()
         )
     }

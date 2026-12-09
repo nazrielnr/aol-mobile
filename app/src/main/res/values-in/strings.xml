@@ -34,6 +34,11 @@
     <string name="toast_speech_unavailable">Google Speech Recognition tidak tersedia</string>
     <string name="prefill_fallback_lunch">Makan Siang</string>
     <string name="snackbar_transaction_saved">Transaksi \'%1$s\' berhasil disimpan</string>
+    <string name="error_transaction_save_failed">Transaksi gagal disimpan. Silakan coba lagi.</string>
+    <string name="error_transfer_insufficient_balance">Saldo tidak mencukupi untuk transfer ini.</string>
+    <string name="error_transfer_save_failed">Transfer gagal dicatat. Silakan coba lagi.</string>
+    <string name="error_wallet_save_failed">Dompet gagal disimpan. Silakan coba lagi.</string>
+    <string name="error_wallet_delete_failed">Dompet gagal dihapus. Minimal harus ada satu dompet.</string>
 
     <!-- Periods & Date Formatting -->
     <string name="month_aug_2026">Agustus 2026</string>
@@ -84,8 +89,6 @@
     <!-- Home Screen & Balance Card -->
     <string name="home_total_balance">Total Saldo</string>
     <string name="home_total_balance_upper">TOTAL SALDO</string>
-    <string name="home_comparison_surplus">+Rp 50.000 dari minggu lalu</string>
-    <string name="home_comparison_deficit">-Rp 50.000 dari minggu lalu</string>
     <string name="home_monthly_surplus">+Rp 1.500.000 surplus bulan ini</string>
     <string name="home_monthly_deficit">Defisit kas bulan ini</string>
     <string name="home_cash_surplus">Kas Surplus</string>
@@ -117,11 +120,11 @@
     <string name="wallet_action_new_account">Akun Baru</string>
     <string name="wallet_section_accounts">Daftar Akun &amp; Rekening</string>
     <string name="wallet_account_count">%1$d Akun</string>
-    <string name="wallet_type_percentage">%1$s • %2$d%% total</string>
+    <string name="wallet_type_percentage">%1$s â€¢ %2$d%% total</string>
 
     <!-- Activity Screen -->
     <string name="activity_title">Aktivitas</string>
-    <string name="activity_search_placeholder">Cari transaksi, catatan, nominal…</string>
+    <string name="activity_search_placeholder">Cari transaksi, catatan, nominalâ€¦</string>
     <string name="cd_close_search">Tutup Pencarian</string>
     <string name="cd_search_transaction">Cari Transaksi</string>
     <string name="day_mon">SEN</string>
@@ -132,7 +135,7 @@
     <string name="day_sat">SAB</string>
     <string name="day_sun">MIN</string>
     <string name="activity_selected_date_status">Tanggal %1$d %2$s (%3$d transaksi)</string>
-    <string name="activity_show_all_dates">Tampilkan Semua ✕</string>
+    <string name="activity_show_all_dates">Tampilkan Semua âœ•</string>
     <string name="activity_single_day_header">Transaksi %1$d %2$s</string>
     <string name="activity_empty_on_date">Tidak ada transaksi pada tanggal %1$d %2$s</string>
     <string name="activity_empty_search">Tidak ada transaksi yang cocok dengan \"%1$s\"</string>
@@ -156,7 +159,6 @@
     <string name="stats_top_income_distribution">Distribusi Pemasukan Terbesar</string>
     <string name="stats_category_count">%1$d Kategori</string>
     <string name="stats_percentage_of_total">%1$s%% dari total</string>
-    <string name="stats_vs_last_month">vs bulan lalu</string>
 
     <!-- Add & Detail Transaction Bottom Sheets -->
     <string name="add_tx_title">Catat Transaksi</string>
@@ -211,7 +213,7 @@
     <string name="toast_cloud_backup_ready">Pencadangan cloud siap digunakan</string>
     <string name="settings_export_title">Ekspor Laporan Transaksi</string>
     <string name="settings_export_value">CSV / Excel</string>
-    <string name="toast_export_started">Ekspor data CSV dimulai…</string>
+    <string name="toast_export_started">Ekspor data CSV dimulaiâ€¦</string>
     <string name="settings_clear_data_title">Hapus Semua Riwayat Transaksi</string>
     <string name="toast_clear_data_protected">Fitur reset data dilindungi PIN</string>
     <string name="settings_section_about">Tentang Aplikasi</string>
@@ -239,7 +241,7 @@
     <string name="calendar_day_fri">JUM</string>
     <string name="calendar_day_sat">SAB</string>
     <string name="calendar_day_sun">MIN</string>
-    <string name="activity_show_all_days">Tampilkan Semua ✕</string>
+    <string name="activity_show_all_days">Tampilkan Semua âœ•</string>
     <string name="activity_filter_all_count">Semua (%1$d)</string>
     <string name="activity_empty_date_format">Tidak ada transaksi pada tanggal %1$d %2$s</string>
     <string name="activity_empty_search_format">Tidak ada transaksi yang cocok dengan \"%1$s\"</string>
@@ -256,13 +258,13 @@
     <string name="stats_categories_count_format">%1$d Kategori</string>
     <string name="stats_percentage_of_total_format">%1$s%% dari total</string>
     <string name="wallet_bca_name">Bank BCA</string>
-    <string name="wallet_bca_number">•••• 8842</string>
+    <string name="wallet_bca_number">â€¢â€¢â€¢â€¢ 8842</string>
     <string name="wallet_bca_type">Rekening Utama</string>
     <string name="wallet_mandiri_name">Bank Mandiri</string>
-    <string name="wallet_mandiri_number">•••• 1094</string>
+    <string name="wallet_mandiri_number">â€¢â€¢â€¢â€¢ 1094</string>
     <string name="wallet_mandiri_type">Tabungan</string>
     <string name="wallet_gopay_name">GoPay</string>
-    <string name="wallet_gopay_number">0812 •••• 9901</string>
+    <string name="wallet_gopay_number">0812 â€¢â€¢â€¢â€¢ 9901</string>
     <string name="wallet_gopay_type">Kebutuhan Harian</string>
     <string name="wallet_cash_name">Uang Tunai (Cash)</string>
     <string name="wallet_cash_number">Dompet Fisik</string>
@@ -270,7 +272,7 @@
     <string name="wallet_total_balance_all">Total Saldo Semua Akun</string>
     <string name="wallet_accounts_list_title">Daftar Akun &amp; Rekening</string>
     <string name="wallet_accounts_count_format">%1$d Akun</string>
-    <string name="wallet_distribution_format">%1$s • %2$d%% total</string>
+    <string name="wallet_distribution_format">%1$s â€¢ %2$d%% total</string>
     <string name="wallet_config_title">Konfigurasi Akun</string>
     <string name="wallet_config_provider_label">Aplikasi / Institusi Finansial</string>
     <string name="wallet_config_type_label">Kategori Akun</string>
@@ -296,25 +298,20 @@
     <string name="wallet_new_account_section_preferences">Preferensi &amp; Konfigurasi Akun</string>
     <string name="wallet_new_account_preview_label">PRATINJAU KARTU AKUN</string>
     <string name="wallet_new_account_save_button">Simpan Akun Baru</string>
-    <string name="wallet_new_account_number_hint">cth. •••• 4021 atau 0812 •••• 9901</string>
+    <string name="wallet_new_account_number_hint">cth. â€¢â€¢â€¢â€¢ 4021 atau 0812 â€¢â€¢â€¢â€¢ 9901</string>
     <string name="wallet_category_tab_bank">Bank (%1$d)</string>
     <string name="wallet_category_tab_ewallet">E-Wallet (%1$d)</string>
     <string name="wallet_category_tab_cash">Tunai</string>
 
     <!-- Voice Assistant Popup (Catat Suara AI) -->
     <string name="voice_popup_badge">ARTHA VOICE AI</string>
-    <string name="voice_status_listening">Mendengarkan suara Anda…</string>
-    <string name="voice_status_speaking">Suara terdeteksi • Equalizer aktif</string>
+    <string name="voice_status_listening">Mendengarkan suara Andaâ€¦</string>
+    <string name="voice_status_speaking">Suara terdeteksi â€¢ Equalizer aktif</string>
     <string name="voice_status_ready">Transaksi berhasil dikenali</string>
-    <string name="voice_status_idle">Ketuk mikrofon atau pilih contoh suara</string>
+    <string name="voice_status_idle">Ketuk mikrofon untuk mencatat transaksi</string>
     <string name="voice_tts_greeting">Ucapkan transaksi Anda, misalnya: \"Makan siang 35 ribu\"</string>
     <string name="voice_tts_detected_prefix">Terdeteksi %1$s: %2$s sebesar %3$s</string>
     <string name="voice_placeholder_hint">\"Makan siang 35 ribu\" atau \"Isi bensin 150 ribu\"</string>
-    <string name="voice_try_saying_label">COBA UCAPKAN (KETUK UNTUK SIMULASI SUARA)</string>
-    <string name="voice_sample_1">Makan Siang &amp; Es Kopi 35 ribu</string>
-    <string name="voice_sample_2">Isi Bahan Bakar Mobil 250 ribu</string>
-    <string name="voice_sample_3">Belanja Bulanan Minimarket 185 ribu</string>
-    <string name="voice_sample_4">Bonus Proyek Freelance 2,5 juta</string>
     <string name="voice_parsed_preview_label">HASIL DETEKSI SUARA AI</string>
     <string name="voice_action_edit_continue">Edit Rincian</string>
     <string name="voice_action_save_now">Gunakan Hasil</string>
@@ -322,20 +319,13 @@
 
     <!-- Receipt Camera Screen (Foto Struk AI OCR) -->
     <string name="camera_screen_title">Foto Struk</string>
-    <string name="camera_badge_ai_ocr">AI OCR</string>
+    <string name="camera_badge_ai_ocr">OCR belum tersedia</string>
     <string name="camera_guide_align">Posisikan struk di dalam bingkai pindai</string>
-    <string name="camera_guide_scanning">Memindai rincian item &amp; nominal struk…</string>
-    <string name="camera_guide_captured">Struk berhasil dipindai &amp; dikenali!</string>
-    <string name="camera_preset_label">CONTOH STRUK (SIMULASI CEPAT)</string>
-    <string name="camera_preset_coffee">Kopi Artisan &amp; Pastry</string>
-    <string name="camera_preset_mart">Belanja Harian Minimarket</string>
-    <string name="camera_preset_fuel">SPBU Pertamina Pertamax</string>
+    <string name="camera_scan_unavailable">Data struk belum dapat dibaca. Masukkan transaksi secara manual.</string>
+    <string name="camera_guide_scanning">Memindai rincian item &amp; nominal strukâ€¦</string>
     <string name="camera_action_gallery">Galeri</string>
     <string name="camera_action_retake">Foto Ulang</string>
     <string name="camera_action_use_receipt">Lanjut Catat</string>
-    <string name="camera_ocr_detected_badge">98% Akurat • AI OCR</string>
-    <string name="camera_ocr_merchant_label">Merchant / Judul Terdeteksi</string>
-    <string name="camera_ocr_total_label">TOTAL TERDETEKSI</string>
 
     <!-- Notification Screen -->
     <string name="notifications_title">Notifikasi</string>
@@ -357,5 +347,57 @@
     <string name="notifications_detail_status">Status</string>
     <string name="notifications_status_unread">Belum Dibaca</string>
     <string name="notifications_status_read">Sudah Dibaca</string>
-    <string name="notifications_action_reset_demo">Pulihkan Contoh</string>
+    <string name="notification_listener_service_label">Penangkap notifikasi MoneyTracker</string>
+    <string name="notification_access_title">Akses Notifikasi</string>
+    <string name="notification_access_status_active">Aktif</string>
+    <string name="notification_access_status_inactive">Belum diizinkan</string>
+    <string name="notification_access_inactive_hint">Akses nonaktif. Buka pengaturan Android untuk mengizinkan MoneyTracker membaca notifikasi.</string>
+    <string name="notification_access_explanation">MoneyTracker dapat membaca notifikasi dari aplikasi bank dan dompet digital yang didukung untuk mendeteksi transaksi. Isi notifikasi dapat memuat informasi keuangan sensitif seperti saldo dan nominal.</string>
+    <string name="notification_access_privacy_note">Notifikasi yang ditangkap hanya tersimpan di perangkat ini, terpisah dari transaksi Anda, dan tidak pernah diunggah. Tidak ada yang otomatis ditambahkan ke catatan keuangan.</string>
+    <string name="notification_access_captured_count">%1$d notifikasi tertangkap di perangkat ini</string>
+    <string name="notification_access_captured_count_zero">Belum ada notifikasi yang tertangkap</string>
+    <string name="notification_access_capture_switch_title">Tangkap notifikasi</string>
+    <string name="notification_access_capture_switch_subtitle">Matikan untuk berhenti menyimpan isi notifikasi baru.</string>
+    <string name="notification_access_open_settings">Buka Pengaturan Akses Notifikasi</string>
+    <string name="notification_access_manage_settings">Kelola Akses Notifikasi</string>
+    <string name="notification_access_clear">Hapus data tertangkap</string>
+    <string name="candidate_queue_title">Antrean Tinjauan</string>
+    <string name="candidate_queue_subtitle">Transaksi yang terdeteksi dari notifikasi bank dan dompet digital yang didukung. Tidak ada yang masuk ke catatan keuangan sampai Anda mengonfirmasinya.</string>
+    <string name="candidate_count_format">%1$d menunggu ditinjau</string>
+    <string name="candidate_empty">Tidak ada transaksi untuk ditinjau</string>
+    <string name="candidate_empty_hint">Transaksi yang terdeteksi akan muncul di sini untuk dikonfirmasi.</string>
+    <string name="candidate_review">Tinjau</string>
+    <string name="candidate_reject">Abaikan</string>
+    <string name="candidate_confirm_title">Konfirmasi Transaksi</string>
+    <string name="candidate_confirm_action">Tambah Transaksi</string>
+    <string name="candidate_confirmed">Transaksi ditambahkan ke catatan keuangan</string>
+    <string name="candidate_rejected">Kandidat diabaikan</string>
+    <string name="candidate_confirm_failed">Gagal menambahkan transaksi</string>
+    <string name="candidate_not_confirmable">Informasi belum cukup untuk menambahkan otomatis. Abaikan dan catat secara manual.</string>
+    <string name="candidate_transfer_not_supported">Transfer antar dompet belum bisa dikonfirmasi otomatis karena dompet tujuan tidak diketahui.</string>
+    <string name="candidate_source_unknown">Aplikasi didukung</string>
+    <string name="candidate_source_label">Sumber</string>
+    <string name="candidate_date_label">Tanggal</string>
+    <string name="candidate_category_label">Kategori</string>
+    <string name="candidate_reference_label">Referensi</string>
+    <string name="candidate_description_label">Deskripsi</string>
+    <string name="candidate_confidence_label">Keyakinan</string>
+    <string name="candidate_preview_label">Notifikasi</string>
+    <string name="candidate_wallet_label">Dompet</string>
+    <string name="candidate_wallet_help">Saldo hanya berubah setelah transaksi ditambahkan.</string>
+    <string name="candidate_no_wallet">Pilih dompet terlebih dahulu</string>
+    <string name="candidate_no_wallets">Belum ada dompet</string>
+    <string name="candidate_amount_unknown">Nominal tidak dikenali</string>
+    <string name="candidate_kind_expense">Pengeluaran</string>
+    <string name="candidate_kind_income">Pemasukan</string>
+    <string name="candidate_kind_refund">Pengembalian</string>
+    <string name="candidate_kind_transfer">Transfer</string>
+    <string name="candidate_kind_unknown">Tidak diketahui</string>
+    <string name="candidate_confidence_high">Keyakinan tinggi</string>
+    <string name="candidate_confidence_medium">Keyakinan sedang</string>
+    <string name="candidate_confidence_low">Keyakinan rendah</string>
+    <string name="candidate_confidence_none">Belum terverifikasi</string>
+    <string name="candidate_open_queue">Tinjau transaksi terdeteksi</string>
+    <string name="candidate_open_queue_count">%1$d transaksi menunggu konfirmasi</string>
+    <string name="candidate_none_detected">Belum ada transaksi terdeteksi</string>
 </resources>

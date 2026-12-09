@@ -123,10 +123,17 @@ fun ModernTransactionCard(
                     } else {
                         walletInfo?.providerKey ?: "bca"
                     }
+                    val categoryLabel = context.getString(category.nameRes)
                     val subtitleLabel = if (isTransfer) {
-                        transferInfo?.routeLabel ?: ""
+                        listOf(categoryLabel, transferInfo?.routeLabel)
+                            .filterNotNull()
+                            .filter { it.isNotBlank() }
+                            .joinToString(" • ")
                     } else {
-                        walletInfo?.bankWithCustomLabel ?: ""
+                        listOf(categoryLabel, walletInfo?.bankWithCustomLabel)
+                            .filterNotNull()
+                            .filter { it.isNotBlank() }
+                            .joinToString(" • ")
                     }
 
                     FinLogoCircleBadge(

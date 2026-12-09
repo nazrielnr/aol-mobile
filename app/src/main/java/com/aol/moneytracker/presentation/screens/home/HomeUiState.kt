@@ -6,6 +6,8 @@ import com.aol.moneytracker.domain.model.FinancialSummary
 import com.aol.moneytracker.domain.model.Transaction
 
 data class HomeUiState(
+    /** Complete ledger snapshot, used by screens that apply their own filters. */
+    val allTransactions: List<Transaction> = emptyList(),
     val transactions: List<Transaction> = emptyList(),
     val groupedTransactions: Map<String, List<Transaction>> = emptyMap(),
     val summary: FinancialSummary = FinancialSummary(),

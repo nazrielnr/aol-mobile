@@ -68,6 +68,29 @@
             android:exported="false"
             android:theme="@style/Theme.MoneyTracker"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- Review queue for transaction candidates parsed from notifications -->
+        <activity
+            android:name=".TransactionCandidatesActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MoneyTracker"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!--
+            Notification listener used only to capture raw notification text from
+            allowlisted banking / e-wallet packages. Access is granted by the user
+            in Android settings; the system binds this service with the signature
+            permission below.
+        -->
+        <service
+            android:name=".notification.MoneyNotificationListenerService"
+            android:exported="false"
+            android:label="@string/notification_listener_service_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

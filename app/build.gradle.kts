@@ -56,6 +56,9 @@ dependencies {
 
     implementation(libs.androidx.navigation.compose)
 
+    // On-device OCR: no per-image API charge and receipt images stay on the phone.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

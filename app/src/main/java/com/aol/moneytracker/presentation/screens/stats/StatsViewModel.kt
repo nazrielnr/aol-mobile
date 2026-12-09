@@ -17,8 +17,7 @@ data class CategoryStat(
     val categoryName: String,
     val totalAmount: Long,
     val count: Int,
-    val percentageOfTotal: Float = 0f,
-    val changePercentage: Int = 0
+    val percentageOfTotal: Float = 0f
 )
 
 data class StatsUiState(
@@ -61,24 +60,12 @@ class StatsViewModel(
             .map { (catId, items) ->
                 val amount = items.sumOf { it.amount }
                 val percentage = if (grandTotal > 0) amount.toFloat() / grandTotal.toFloat() else 0f
-                val change = when (catId.lowercase()) {
-                    "food" -> 12
-                    "shopping" -> 6
-                    "transport" -> -4
-                    "entertainment" -> 8
-                    "bills" -> 2
-                    "salary" -> 0
-                    "freelance" -> 15
-                    "investment" -> 9
-                    else -> (items.size * 3).coerceIn(1, 20)
-                }
                 CategoryStat(
                     categoryId = catId,
                     categoryName = items.first().categoryName,
                     totalAmount = amount,
                     count = items.size,
-                    percentageOfTotal = percentage,
-                    changePercentage = change
+                    percentageOfTotal = percentage
                 )
             }
             .sortedByDescending { it.totalAmount }
