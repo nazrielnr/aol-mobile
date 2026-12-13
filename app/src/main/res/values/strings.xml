@@ -120,11 +120,11 @@
     <string name="wallet_action_new_account">New Account</string>
     <string name="wallet_section_accounts">Accounts &amp; Wallets</string>
     <string name="wallet_account_count">%1$d Accounts</string>
-    <string name="wallet_type_percentage">%1$s â€¢ %2$d%% of total</string>
+    <string name="wallet_type_percentage">%1$s • %2$d%% of total</string>
 
     <!-- Activity Screen -->
     <string name="activity_title">Activity</string>
-    <string name="activity_search_placeholder">Search transactions, notes, amountâ€¦</string>
+    <string name="activity_search_placeholder">Search transactions, notes, amount…</string>
     <string name="cd_close_search">Close Search</string>
     <string name="cd_search_transaction">Search Transactions</string>
     <string name="day_mon">MON</string>
@@ -135,7 +135,7 @@
     <string name="day_sat">SAT</string>
     <string name="day_sun">SUN</string>
     <string name="activity_selected_date_status">Date %1$d %2$s (%3$d transactions)</string>
-    <string name="activity_show_all_dates">Show All âœ•</string>
+    <string name="activity_show_all_dates">Show All ✕</string>
     <string name="activity_single_day_header">Transactions %1$d %2$s</string>
     <string name="activity_empty_on_date">No transactions on %1$d %2$s</string>
     <string name="activity_empty_search">No transactions matching \"%1$s\"</string>
@@ -213,7 +213,7 @@
     <string name="toast_cloud_backup_ready">Cloud backup is ready to use</string>
     <string name="settings_export_title">Export Transaction Report</string>
     <string name="settings_export_value">CSV / Excel</string>
-    <string name="toast_export_started">CSV data export startedâ€¦</string>
+    <string name="toast_export_started">CSV data export started…</string>
     <string name="settings_clear_data_title">Clear All Transaction History</string>
     <string name="toast_clear_data_protected">Data reset feature is PIN protected</string>
     <string name="settings_section_about">About App</string>
@@ -241,7 +241,7 @@
     <string name="calendar_day_fri">FRI</string>
     <string name="calendar_day_sat">SAT</string>
     <string name="calendar_day_sun">SUN</string>
-    <string name="activity_show_all_days">Show All âœ•</string>
+    <string name="activity_show_all_days">Show All ✕</string>
     <string name="activity_filter_all_count">All (%1$d)</string>
     <string name="activity_empty_date_format">No transactions on %1$d %2$s</string>
     <string name="activity_empty_search_format">No transactions matching \"%1$s\"</string>
@@ -258,13 +258,13 @@
     <string name="stats_categories_count_format">%1$d Categories</string>
     <string name="stats_percentage_of_total_format">%1$s%% of total</string>
     <string name="wallet_bca_name">Bank BCA</string>
-    <string name="wallet_bca_number">â€¢â€¢â€¢â€¢ 8842</string>
+    <string name="wallet_bca_number">•••• 8842</string>
     <string name="wallet_bca_type">Primary Account</string>
     <string name="wallet_mandiri_name">Bank Mandiri</string>
-    <string name="wallet_mandiri_number">â€¢â€¢â€¢â€¢ 1094</string>
+    <string name="wallet_mandiri_number">•••• 1094</string>
     <string name="wallet_mandiri_type">Savings Account</string>
     <string name="wallet_gopay_name">GoPay</string>
-    <string name="wallet_gopay_number">0812 â€¢â€¢â€¢â€¢ 9901</string>
+    <string name="wallet_gopay_number">0812 •••• 9901</string>
     <string name="wallet_gopay_type">Digital Wallet</string>
     <string name="wallet_cash_name">Cash on Hand</string>
     <string name="wallet_cash_number">Physical Wallet</string>
@@ -272,7 +272,7 @@
     <string name="wallet_total_balance_all">Total Balance Across Accounts</string>
     <string name="wallet_accounts_list_title">Accounts &amp; Wallets</string>
     <string name="wallet_accounts_count_format">%1$d Accounts</string>
-    <string name="wallet_distribution_format">%1$s â€¢ %2$d%% of total</string>
+    <string name="wallet_distribution_format">%1$s • %2$d%% of total</string>
     <string name="wallet_config_title">Account Configuration</string>
     <string name="wallet_config_provider_label">Financial Institution / App</string>
     <string name="wallet_config_type_label">Account Category</string>
@@ -298,15 +298,15 @@
     <string name="wallet_new_account_section_preferences">Account Preferences</string>
     <string name="wallet_new_account_preview_label">LIVE CARD PREVIEW</string>
     <string name="wallet_new_account_save_button">Save New Account</string>
-    <string name="wallet_new_account_number_hint">e.g., â€¢â€¢â€¢â€¢ 4021 or 0812 â€¢â€¢â€¢â€¢ 9901</string>
+    <string name="wallet_new_account_number_hint">e.g., •••• 4021 or 0812 •••• 9901</string>
     <string name="wallet_category_tab_bank">Bank (%1$d)</string>
     <string name="wallet_category_tab_ewallet">E-Wallet (%1$d)</string>
     <string name="wallet_category_tab_cash">Cash</string>
 
     <!-- Voice Assistant Popup (Catat Suara AI) -->
     <string name="voice_popup_badge">ARTHA VOICE AI</string>
-    <string name="voice_status_listening">Listening to your voiceâ€¦</string>
-    <string name="voice_status_speaking">Voice detected â€¢ Equalizer active</string>
+    <string name="voice_status_listening">Listening to your voice…</string>
+    <string name="voice_status_speaking">Voice detected • Equalizer active</string>
     <string name="voice_status_ready">Transaction recognized</string>
     <string name="voice_status_idle">Tap the microphone to record a transaction</string>
     <string name="voice_tts_greeting">Say your transaction, for example: \"Lunch 35 thousand\"</string>
@@ -322,7 +322,7 @@
     <string name="camera_badge_ai_ocr">OCR unavailable</string>
     <string name="camera_guide_align">Align the receipt inside the scan frame</string>
     <string name="camera_scan_unavailable">No data was extracted. Enter the transaction manually.</string>
-    <string name="camera_guide_scanning">Scanning receipt items &amp; total amountâ€¦</string>
+    <string name="camera_guide_scanning">Scanning receipt items &amp; total amount…</string>
     <string name="camera_action_gallery">Gallery</string>
     <string name="camera_action_retake">Retake</string>
     <string name="camera_action_use_receipt">Continue to Record</string>

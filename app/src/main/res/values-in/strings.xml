@@ -120,11 +120,11 @@
     <string name="wallet_action_new_account">Akun Baru</string>
     <string name="wallet_section_accounts">Daftar Akun &amp; Rekening</string>
     <string name="wallet_account_count">%1$d Akun</string>
-    <string name="wallet_type_percentage">%1$s â€¢ %2$d%% total</string>
+    <string name="wallet_type_percentage">%1$s • %2$d%% total</string>
 
     <!-- Activity Screen -->
     <string name="activity_title">Aktivitas</string>
-    <string name="activity_search_placeholder">Cari transaksi, catatan, nominalâ€¦</string>
+    <string name="activity_search_placeholder">Cari transaksi, catatan, nominal…</string>
     <string name="cd_close_search">Tutup Pencarian</string>
     <string name="cd_search_transaction">Cari Transaksi</string>
     <string name="day_mon">SEN</string>
@@ -135,7 +135,7 @@
     <string name="day_sat">SAB</string>
     <string name="day_sun">MIN</string>
     <string name="activity_selected_date_status">Tanggal %1$d %2$s (%3$d transaksi)</string>
-    <string name="activity_show_all_dates">Tampilkan Semua âœ•</string>
+    <string name="activity_show_all_dates">Tampilkan Semua ✕</string>
     <string name="activity_single_day_header">Transaksi %1$d %2$s</string>
     <string name="activity_empty_on_date">Tidak ada transaksi pada tanggal %1$d %2$s</string>
     <string name="activity_empty_search">Tidak ada transaksi yang cocok dengan \"%1$s\"</string>
@@ -213,7 +213,7 @@
     <string name="toast_cloud_backup_ready">Pencadangan cloud siap digunakan</string>
     <string name="settings_export_title">Ekspor Laporan Transaksi</string>
     <string name="settings_export_value">CSV / Excel</string>
-    <string name="toast_export_started">Ekspor data CSV dimulaiâ€¦</string>
+    <string name="toast_export_started">Ekspor data CSV dimulai…</string>
     <string name="settings_clear_data_title">Hapus Semua Riwayat Transaksi</string>
     <string name="toast_clear_data_protected">Fitur reset data dilindungi PIN</string>
     <string name="settings_section_about">Tentang Aplikasi</string>
@@ -241,7 +241,7 @@
     <string name="calendar_day_fri">JUM</string>
     <string name="calendar_day_sat">SAB</string>
     <string name="calendar_day_sun">MIN</string>
-    <string name="activity_show_all_days">Tampilkan Semua âœ•</string>
+    <string name="activity_show_all_days">Tampilkan Semua ✕</string>
     <string name="activity_filter_all_count">Semua (%1$d)</string>
     <string name="activity_empty_date_format">Tidak ada transaksi pada tanggal %1$d %2$s</string>
     <string name="activity_empty_search_format">Tidak ada transaksi yang cocok dengan \"%1$s\"</string>
@@ -258,13 +258,13 @@
     <string name="stats_categories_count_format">%1$d Kategori</string>
     <string name="stats_percentage_of_total_format">%1$s%% dari total</string>
     <string name="wallet_bca_name">Bank BCA</string>
-    <string name="wallet_bca_number">â€¢â€¢â€¢â€¢ 8842</string>
+    <string name="wallet_bca_number">•••• 8842</string>
     <string name="wallet_bca_type">Rekening Utama</string>
     <string name="wallet_mandiri_name">Bank Mandiri</string>
-    <string name="wallet_mandiri_number">â€¢â€¢â€¢â€¢ 1094</string>
+    <string name="wallet_mandiri_number">•••• 1094</string>
     <string name="wallet_mandiri_type">Tabungan</string>
     <string name="wallet_gopay_name">GoPay</string>
-    <string name="wallet_gopay_number">0812 â€¢â€¢â€¢â€¢ 9901</string>
+    <string name="wallet_gopay_number">0812 •••• 9901</string>
     <string name="wallet_gopay_type">Kebutuhan Harian</string>
     <string name="wallet_cash_name">Uang Tunai (Cash)</string>
     <string name="wallet_cash_number">Dompet Fisik</string>
@@ -272,7 +272,7 @@
     <string name="wallet_total_balance_all">Total Saldo Semua Akun</string>
     <string name="wallet_accounts_list_title">Daftar Akun &amp; Rekening</string>
     <string name="wallet_accounts_count_format">%1$d Akun</string>
-    <string name="wallet_distribution_format">%1$s â€¢ %2$d%% total</string>
+    <string name="wallet_distribution_format">%1$s • %2$d%% total</string>
     <string name="wallet_config_title">Konfigurasi Akun</string>
     <string name="wallet_config_provider_label">Aplikasi / Institusi Finansial</string>
     <string name="wallet_config_type_label">Kategori Akun</string>
@@ -298,15 +298,15 @@
     <string name="wallet_new_account_section_preferences">Preferensi &amp; Konfigurasi Akun</string>
     <string name="wallet_new_account_preview_label">PRATINJAU KARTU AKUN</string>
     <string name="wallet_new_account_save_button">Simpan Akun Baru</string>
-    <string name="wallet_new_account_number_hint">cth. â€¢â€¢â€¢â€¢ 4021 atau 0812 â€¢â€¢â€¢â€¢ 9901</string>
+    <string name="wallet_new_account_number_hint">cth. •••• 4021 atau 0812 •••• 9901</string>
     <string name="wallet_category_tab_bank">Bank (%1$d)</string>
     <string name="wallet_category_tab_ewallet">E-Wallet (%1$d)</string>
     <string name="wallet_category_tab_cash">Tunai</string>
 
     <!-- Voice Assistant Popup (Catat Suara AI) -->
     <string name="voice_popup_badge">ARTHA VOICE AI</string>
-    <string name="voice_status_listening">Mendengarkan suara Andaâ€¦</string>
-    <string name="voice_status_speaking">Suara terdeteksi â€¢ Equalizer aktif</string>
+    <string name="voice_status_listening">Mendengarkan suara Anda…</string>
+    <string name="voice_status_speaking">Suara terdeteksi • Equalizer aktif</string>
     <string name="voice_status_ready">Transaksi berhasil dikenali</string>
     <string name="voice_status_idle">Ketuk mikrofon untuk mencatat transaksi</string>
     <string name="voice_tts_greeting">Ucapkan transaksi Anda, misalnya: \"Makan siang 35 ribu\"</string>
@@ -322,7 +322,7 @@
     <string name="camera_badge_ai_ocr">OCR belum tersedia</string>
     <string name="camera_guide_align">Posisikan struk di dalam bingkai pindai</string>
     <string name="camera_scan_unavailable">Data struk belum dapat dibaca. Masukkan transaksi secara manual.</string>
-    <string name="camera_guide_scanning">Memindai rincian item &amp; nominal strukâ€¦</string>
+    <string name="camera_guide_scanning">Memindai rincian item &amp; nominal struk…</string>
     <string name="camera_action_gallery">Galeri</string>
     <string name="camera_action_retake">Foto Ulang</string>
     <string name="camera_action_use_receipt">Lanjut Catat</string>
