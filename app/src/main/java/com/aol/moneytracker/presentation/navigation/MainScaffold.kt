@@ -491,6 +491,7 @@ fun MainScaffold(
             // 7. Google Assistant-Style Voice Input Popup (Catat Suara AI with TopBar Wave & Equalizer)
             VoiceAssistantPopupOverlay(
                 visible = isVoicePopupOpen,
+                backdrop = backdrop,
                 onDismiss = { isVoicePopupOpen = false },
                 onConfirmVoiceResult = { confirmedTx, openEditor ->
                     isVoicePopupOpen = false
