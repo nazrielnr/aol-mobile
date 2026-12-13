@@ -65,7 +65,7 @@ fun LiquidButtonRow(
     buttons: List<LiquidButton>,
     surfaceColor: Color,
     modifier: Modifier = Modifier,
-    buttonHeight: Dp = 48.dp,
+    buttonHeight: Dp = ControlHeight,
     gap: Dp = 12.dp
 ) {
     val renderer = rememberLiquidGlassRenderer()

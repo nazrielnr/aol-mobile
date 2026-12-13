@@ -1,5 +1,10 @@
 package com.aol.moneytracker.presentation.screens.wallet
 
+import com.aol.moneytracker.presentation.components.ControlHeight
+import androidx.compose.foundation.clickable
+import com.aol.moneytracker.presentation.components.cardTilt
+import com.aol.moneytracker.presentation.components.WalletPassShape
+import com.aol.moneytracker.presentation.components.WalletPass
 import androidx.compose.ui.graphics.RectangleShape
 import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.compose.foundation.BorderStroke
@@ -23,23 +28,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Numbers
 import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -55,7 +54,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -71,7 +69,6 @@ import com.aol.moneytracker.presentation.components.FinCategory
 import com.aol.moneytracker.presentation.components.FinInstitution
 import com.aol.moneytracker.presentation.components.FinInstitutionSelectorSheet
 import com.aol.moneytracker.presentation.components.FinInstitutionSelectorTrigger
-import com.aol.moneytracker.presentation.components.FinLogoCircleBadge
 import com.aol.moneytracker.presentation.components.FinLogoMapping
 import com.aol.moneytracker.presentation.components.StandardModalBottomSheet
 import com.aol.moneytracker.presentation.components.UniversalSubScreenScaffold
@@ -231,7 +228,7 @@ fun AddWalletScreen(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp).liquidTouch(
+                        .height(ControlHeight).liquidTouch(
                             CircleShape,
                             glass = MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
                         )
@@ -544,7 +541,7 @@ fun AddWalletScreen(
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(34.dp).liquidTouch(RoundedCornerShape(10.dp))
+                                        .height(ControlHeight).liquidTouch(RoundedCornerShape(10.dp))
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
@@ -741,138 +738,19 @@ private fun LiveWalletPreviewCard(
     isBalanceHidden: Boolean,
     onToggleBalanceVisibility: () -> Unit
 ) {
-    val context = LocalContext.current
-    val appColors = MoneyTrackerTheme.colors
-    val onWalletCard = appColors.onWalletCard
-    val cardGradient = remember(institution.id, appColors.isDark) {
-        FinLogoMapping.resolveCardGradient(context, institution.id, appColors.isDark)
-    }
-    val displayedBalance = if (isBalanceHidden) "Rp ••••••••" else CurrencyFormatter.formatRupiah(balance)
-    val mainTitle = customWalletName ?: bankName
-
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, onWalletCard.copy(alpha = 0.14f)),
+    // The same card as in the wallet; tapping it hides or shows the balance.
+    WalletPass(
+        providerKey = institution.id,
+        title = customWalletName ?: bankName,
+        balance = if (isBalanceHidden) "Rp ••••••" else CurrencyFormatter.formatRupiah(balance),
+        footerEnd = accountType.takeIf { showCategoryOnCard && it.isNotBlank() },
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
-            .height(158.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.linearGradient(colors = cardGradient))
-                .padding(horizontal = 20.dp, vertical = 18.dp)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = mainTitle,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = onWalletCard
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (customWalletName != null) {
-                            Text(
-                                text = bankName,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 12.sp,
-                                    color = onWalletCard.copy(alpha = 0.8f)
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    FinLogoCircleBadge(
-                        idOrName = institution.id,
-                        size = 42.dp,
-                        borderWidth = 1.2.dp,
-                        borderColor = onWalletCard.copy(alpha = 0.35f)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (showCategoryOnCard && accountType.isNotBlank()) {
-                            Text(
-                                text = accountType,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 12.sp,
-                                    color = onWalletCard.copy(alpha = 0.8f)
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Text(
-                            text = displayedBalance,
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = onWalletCard
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Surface(
-                        onClick = onToggleBalanceVisibility,
-                        shape = CircleShape,
-                        color = onWalletCard.copy(alpha = 0.16f),
-                        border = BorderStroke(0.8.dp, onWalletCard.copy(alpha = 0.25f)),
-                        modifier = Modifier.size(34.dp).liquidTouch(CircleShape)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (isBalanceHidden) {
-                                    Icons.Outlined.VisibilityOff
-                                } else {
-                                    Icons.Outlined.Visibility
-                                },
-                                contentDescription = if (isBalanceHidden) {
-                                    "Tampilkan saldo"
-                                } else {
-                                    "Sembunyikan saldo"
-                                },
-                                tint = onWalletCard,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+            .cardTilt()
+            .liquidTouch(WalletPassShape, pull = false)
+            .clickable(onClick = onToggleBalanceVisibility)
+    )
 }
 
 @Composable
@@ -899,7 +777,7 @@ private fun CategorySelectorChip(
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
             }
         ),
-        modifier = modifier.height(42.dp).liquidTouch(RoundedCornerShape(14.dp))
+        modifier = modifier.height(ControlHeight).liquidTouch(RoundedCornerShape(14.dp))
     ) {
         Row(
             modifier = Modifier

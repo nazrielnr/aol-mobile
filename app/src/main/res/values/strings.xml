@@ -283,4 +283,9 @@
     <string name="date_today">Today</string>
     <string name="date_yesterday">Yesterday</string>
     <string name="date_two_days_ago">2 days ago</string>
+    <string name="wallet_action_edit">Edit</string>
+    <string name="wallet_hide_balance">Hide balance</string>
+    <string name="wallet_show_balance">Show balance</string>
+    <string name="wallet_open_card">Open card</string>
+    <string name="wallet_no_transactions">No transactions on this account yet</string>
 </resources>

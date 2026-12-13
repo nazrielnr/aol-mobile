@@ -1,5 +1,7 @@
 package com.aol.moneytracker.presentation.screens.home
 
+import com.aol.moneytracker.presentation.components.HeaderHeight
+import com.aol.moneytracker.presentation.components.ControlHeight
 import androidx.compose.runtime.CompositionLocalProvider
 import com.aol.moneytracker.presentation.components.LocalGlassBackdrop
 import com.aol.moneytracker.presentation.components.rememberGlassBackdrop
@@ -72,7 +74,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -146,7 +147,6 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsState()
     var transactionToDelete by remember { mutableStateOf<Transaction?>(null) }
     var selectedTransactionForDetail by remember { mutableStateOf<Transaction?>(null) }
-    val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val density = LocalDensity.current
     var syncedHeaderPillWidthPx by remember { mutableIntStateOf(0) }
@@ -210,7 +210,7 @@ fun HomeScreen(
 
     // Heights calculation
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topBarContentHeight = 52.dp
+    val topBarContentHeight = HeaderHeight
     val topBarSpacing = 16.dp // Proper breathing space below the topbar when lifted
 
     val allPeriodsText = stringResource(R.string.period_all)
@@ -668,7 +668,6 @@ fun HomeScreen(
     selectedTransactionForDetail?.let { transaction ->
         TransactionDetailBottomSheet(
             transaction = transaction,
-            sheetState = detailSheetState,
             onDismiss = { selectedTransactionForDetail = null },
             onDeleteClick = {
                 selectedTransactionForDetail = null

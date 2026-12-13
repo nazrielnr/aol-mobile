@@ -1,5 +1,7 @@
 package com.aol.moneytracker.presentation.components
 
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -18,6 +20,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
@@ -47,6 +51,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toIntSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -137,6 +142,36 @@ internal fun Modifier.liquidGestures(
     }
 }
 
+/** The height of every button and pill, and the width of a round one: the wallet tab's size. */
+val ControlHeight = 44.dp
+
+/** The height of every screen's top bar, leaving its buttons room above what follows. */
+val HeaderHeight = 64.dp
+
+// Buttons that sit together read as one split pill: round outside, barely rounded where they meet.
+val ButtonGroupGap = 3.dp
+private val JoinCorner = CornerSize(8.dp)
+private val OuterCorner = CornerSize(50)
+val GroupStartShape = RoundedCornerShape(OuterCorner, JoinCorner, JoinCorner, OuterCorner)
+val GroupMiddleShape = RoundedCornerShape(JoinCorner)
+val GroupEndShape = RoundedCornerShape(JoinCorner, OuterCorner, OuterCorner, JoinCorner)
+
+/** The end of a group while its neighbours are still arriving: round at 0, joined at 1. */
+fun joiningEndShape(joined: Float): RoundedCornerShape {
+    val inner = CornerSize(lerp(ControlHeight / 2, 8.dp, joined))
+    return RoundedCornerShape(inner, OuterCorner, OuterCorner, inner)
+}
+
+/**
+ * How far to move what a joined button holds. A round side and a flat side put the weight of the
+ * shape off its middle, so content that is measured dead centre looks pushed into the round side.
+ */
+fun groupNudge(shape: Shape): Dp = when (shape) {
+    GroupStartShape -> 2.dp
+    GroupEndShape -> (-2).dp
+    else -> 0.dp
+}
+
 /**
  * Liquid Glass behaviour for any control. It keeps its size when pressed: light wells up under the
  * finger instead, and a held finger can tug it out of place, from where it springs back.
@@ -199,11 +234,13 @@ fun Modifier.liquidTouch(
 /**
  * A real glass body for a control that floats over content: what passes underneath shows through and
  * bends at the rim. The control itself must then paint no background of its own, and must not be part
- * of the captured content. Without a capture it falls back to a plain fill.
+ * of the captured content. Without a capture there is only the plain page behind, so it is glass over that.
  */
 @Composable
 private fun Modifier.liquidBody(shape: Shape, tint: Color, state: LiquidTouchState): Modifier {
-    val backdrop = LocalGlassBackdrop.current
+    val captured = LocalGlassBackdrop.current
+    val flat = rememberGlassBackdrop()
+    val page = MaterialTheme.colorScheme.background
     val renderer = rememberLiquidGlassRenderer()
     val layer = rememberGraphicsLayer()
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -212,17 +249,14 @@ private fun Modifier.liquidBody(shape: Shape, tint: Color, state: LiquidTouchSta
     return this
         .onGloballyPositioned { origin = it.positionOnScreen() }
         .drawBehind {
-            val corner = cornerOf(shape)
-            if (backdrop == null) {
-                drawRoundRect(tint.copy(alpha = 0.94f), cornerRadius = CornerRadius(corner, corner))
-                return@drawBehind
-            }
+            val body = glassShapeOf(shape, tint)
+            if (captured == null) flat.layer.record(size = size.toIntSize()) { drawRect(page) }
             with(renderer) {
                 drawGlass(
-                    backdrop = backdrop,
+                    backdrop = captured ?: flat,
                     glassLayer = layer,
-                    originInRoot = origin + state.pull.value,
-                    shapes = listOf(GlassShape(Rect(Offset.Zero, size), corner, tint)),
+                    originInRoot = if (captured == null) Offset.Zero else origin + state.pull.value,
+                    shapes = listOf(body),
                     indicator = GlassShape(Rect.Zero, 0f, Color.Transparent),
                     mergeDistance = 1f,
                     rim = rim,
@@ -248,6 +282,22 @@ private fun DrawScope.cornerOf(shape: Shape): Float =
         is Outline.Rounded -> outline.roundRect.topLeftCornerRadius.x
         else -> if (shape == CircleShape) size.minDimension / 2f else 0f
     }
+
+private fun DrawScope.glassShapeOf(shape: Shape, tint: Color): GlassShape {
+    val rect = Rect(Offset.Zero, size)
+    val outline = shape.createOutline(size, layoutDirection, this) as? Outline.Rounded
+        ?: return GlassShape(rect, cornerOf(shape), tint)
+    return with(outline.roundRect) {
+        GlassShape(
+            rect = rect,
+            radius = topLeftCornerRadius.x,
+            tint = tint,
+            topRight = topRightCornerRadius.x,
+            bottomRight = bottomRightCornerRadius.x,
+            bottomLeft = bottomLeftCornerRadius.x
+        )
+    }
+}
 
 private class GlassMember {
     var position by mutableStateOf(Offset.Zero)

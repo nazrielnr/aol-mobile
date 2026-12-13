@@ -14,6 +14,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.graphics.drawscope.scale
@@ -110,7 +112,7 @@ fun <T> AppDropdownMenu(
     itemIcon: (@Composable (item: T, isSelected: Boolean) -> Unit)? = null,
     triggerLeadingIcon: (@Composable () -> Unit)? = null,
     triggerShape: Shape = CircleShape,
-    triggerHeight: Dp = 38.dp,
+    triggerHeight: Dp = ControlHeight,
     triggerMinWidth: Dp = 0.dp,
     triggerStartPadding: Dp? = null,
     triggerEndPadding: Dp = 12.dp,
@@ -131,8 +133,9 @@ fun <T> AppDropdownMenu(
     val triggerFace: @Composable () -> Unit = {
         Row(
             modifier = Modifier.padding(
-                start = triggerStartPadding ?: if (triggerLeadingIcon != null) 10.dp else 14.dp,
-                end = triggerEndPadding
+                start = (triggerStartPadding ?: if (triggerLeadingIcon != null) 10.dp else 14.dp) +
+                    groupNudge(triggerShape),
+                end = triggerEndPadding - groupNudge(triggerShape)
             ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (triggerMinWidth > 0.dp) {
@@ -149,7 +152,7 @@ fun <T> AppDropdownMenu(
                 text = itemLabel(selectedItem),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp
+                    fontSize = if (triggerHeight >= ControlHeight) 14.sp else 12.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = if (triggerMinWidth > 0.dp) {
@@ -164,7 +167,7 @@ fun <T> AppDropdownMenu(
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
-                    .size(16.dp)
+                    .size(if (triggerHeight >= ControlHeight) 18.dp else 16.dp)
                     .graphicsLayer { rotationZ = arrowRotation }
             )
         }
@@ -179,6 +182,7 @@ fun <T> AppDropdownMenu(
         menuAlignment = menuAlignment,
         menuWidth = menuWidth,
         modifier = modifier,
+        triggerShape = triggerShape,
         triggerTint = if (glassTrigger) triggerContainerColor.copy(alpha = 0.92f) else triggerContainerColor,
         triggerOutline = if (glassTrigger) Color.Unspecified else triggerBorderColor,
         face = triggerFace,
@@ -319,6 +323,7 @@ fun AppDropdownContainer(
     onExpandedChange: (Boolean) -> Unit,
     dropdownName: String,
     modifier: Modifier = Modifier,
+    triggerShape: Shape = CircleShape,
     menuAlignment: Alignment = Alignment.TopStart,
     menuWidth: Dp = 240.dp,
     triggerTint: Color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f),
@@ -479,8 +484,9 @@ fun AppDropdownContainer(
                                 size.width - shadowPadHorizontal.toPx(),
                                 size.height - shadowPadBottom.toPx()
                             )
-                            val body = morph(triggerRect.translate(Offset(0f, nudge.value)), card, progress, cornerRadiusDp.toPx())
+                            val body = morph(triggerRect.translate(Offset(0f, nudge.value)), card, progress, cornerRadiusDp.toPx(), cornersOf(triggerShape, triggerRect.size, layoutDirection))
                             val radius = body.topLeftCornerRadius.x
+                            val outline = Path().apply { addRoundRect(body) }
                             val rect = Rect(body.left, body.top, body.right, body.bottom)
 
                             // Soft all-around shadow that follows the growing body.
@@ -503,12 +509,7 @@ fun AppDropdownContainer(
                             }
 
                             if (backdrop == null) {
-                                drawRoundRect(
-                                    tint.copy(alpha = maxOf(tint.alpha, 0.94f)),
-                                    rect.topLeft,
-                                    rect.size,
-                                    CornerRadius(radius, radius)
-                                )
+                                drawPath(outline, tint.copy(alpha = maxOf(tint.alpha, 0.94f)))
                             } else {
                                 with(renderer) {
                                     drawGlass(
@@ -516,7 +517,14 @@ fun AppDropdownContainer(
                                         glassLayer = glassLayer,
                                         originInRoot = popupOrigin,
                                         shapes = listOf(
-                                            GlassShape(rect, radius, tint)
+                                            GlassShape(
+                                                rect = rect,
+                                                radius = radius,
+                                                tint = tint,
+                                                topRight = body.topRightCornerRadius.x,
+                                                bottomRight = body.bottomRightCornerRadius.x,
+                                                bottomLeft = body.bottomLeftCornerRadius.x
+                                            )
                                         ),
                                         indicator = GlassShape(Rect.Zero, 0f, Color.Transparent),
                                         mergeDistance = 1f,
@@ -559,7 +567,7 @@ fun AppDropdownContainer(
                                 // This box is the card itself, inside the popup's shadow padding.
                                 val card = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
                                 val from = triggerRect.translate(Offset(-shadowPadHorizontal.toPx(), nudge.value - shadowPadTop.toPx()))
-                                val body = morph(from, Rect(Offset.Zero, card), progressAnim.value, cornerRadiusDp.toPx())
+                                val body = morph(from, Rect(Offset.Zero, card), progressAnim.value, cornerRadiusDp.toPx(), cornersOf(triggerShape, from.size, layoutDirection))
                                 val placeable = measurable.measure(
                                     Constraints.fixed(from.width.roundToInt(), from.height.roundToInt())
                                 )
@@ -583,7 +591,7 @@ fun AppDropdownContainer(
                                 val progress = progressAnim.value
                                 val origin = Offset(shadowPadHorizontal.toPx(), shadowPadTop.toPx())
                                 val card = Rect(origin, size)
-                                val body = morph(triggerRect.translate(Offset(0f, nudge.value)), card, progress, cornerRadiusDp.toPx())
+                                val body = morph(triggerRect.translate(Offset(0f, nudge.value)), card, progress, cornerRadiusDp.toPx(), cornersOf(triggerShape, triggerRect.size, layoutDirection))
                                     .translate(-origin)
                                 // Laid onto the body, so the words travel and grow with it.
                                 val zoom = body.width / size.width
@@ -639,7 +647,13 @@ private const val EaseIn = 0.3f
  * The body between the trigger (0) and the open card (1). It stays round as a bubble while small and
  * only squares off its corners as it lands; a progress past 1 overshoots, which reads as a wobble.
  */
-private fun morph(from: Rect, to: Rect, rawProgress: Float, cardRadius: Float): RoundRect {
+private fun morph(
+    from: Rect,
+    to: Rect,
+    rawProgress: Float,
+    cardRadius: Float,
+    fromCorners: RoundRect
+): RoundRect {
     // Holds the trigger's exact shape through the handoff, so nothing is seen twice.
     val linear = ((rawProgress - Handoff) / (1f - Handoff)).coerceAtLeast(0f)
     // Eases into the trigger's shape, so a closing body brakes instead of stopping dead.
@@ -656,9 +670,24 @@ private fun morph(from: Rect, to: Rect, rawProgress: Float, cardRadius: Float): 
     val bottom = mix(from.bottom, to.bottom)
     val round = minOf(right - left, bottom - top) / 2f
     val settle = ((progress - 0.45f) / 0.55f).coerceIn(0f, 1f)
-    val radius = (round + (cardRadius - round) * settle).coerceAtLeast(0f)
-    return RoundRect(left, top, right, bottom, CornerRadius(radius, radius))
+    // A trigger joined to its neighbour has tighter corners; they swell as the body leaves it.
+    val swell = (progress / 0.3f).coerceIn(0f, 1f)
+    fun corner(own: CornerRadius): CornerRadius {
+        val bubble = own.x + (round - own.x) * swell
+        return CornerRadius((bubble + (cardRadius - bubble) * settle).coerceAtLeast(0f))
+    }
+    return RoundRect(
+        rect = Rect(left, top, right, bottom),
+        topLeft = corner(fromCorners.topLeftCornerRadius),
+        topRight = corner(fromCorners.topRightCornerRadius),
+        bottomRight = corner(fromCorners.bottomRightCornerRadius),
+        bottomLeft = corner(fromCorners.bottomLeftCornerRadius)
+    )
 }
+
+private fun Density.cornersOf(shape: Shape, size: Size, direction: LayoutDirection): RoundRect =
+    (shape.createOutline(size, direction, this) as? Outline.Rounded)?.roundRect
+        ?: RoundRect(Rect(Offset.Zero, size), CornerRadius(size.minDimension / 2f))
 
 /** Lays the card over its trigger, keeping it on screen, and reports where the trigger ended up. */
 private class MorphPositionProvider(

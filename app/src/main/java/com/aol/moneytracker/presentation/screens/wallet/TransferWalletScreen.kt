@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.wallet
 
+import com.aol.moneytracker.presentation.components.ControlHeight
 import androidx.compose.ui.graphics.RectangleShape
 import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.compose.foundation.BorderStroke
@@ -128,7 +129,7 @@ fun TransferWalletScreen(
                     border = null,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp).liquidTouch(
+                        .height(ControlHeight).liquidTouch(
                             CircleShape,
                             glass = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
                         )
@@ -167,7 +168,7 @@ fun TransferWalletScreen(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp).liquidTouch(
+                        .height(ControlHeight).liquidTouch(
                             CircleShape,
                             glass = if (canSubmit) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
                         )
@@ -263,7 +264,7 @@ fun TransferWalletScreen(
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
                                 .padding(end = 18.dp)
-                                .size(40.dp).liquidTouch(CircleShape)
+                                .size(ControlHeight).liquidTouch(CircleShape)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -385,7 +386,7 @@ fun TransferWalletScreen(
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(34.dp).liquidTouch(RoundedCornerShape(10.dp))
+                                        .height(ControlHeight).liquidTouch(RoundedCornerShape(10.dp))
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
@@ -414,7 +415,7 @@ fun TransferWalletScreen(
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(34.dp).liquidTouch(RoundedCornerShape(10.dp))
+                                    .height(ControlHeight).liquidTouch(RoundedCornerShape(10.dp))
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(

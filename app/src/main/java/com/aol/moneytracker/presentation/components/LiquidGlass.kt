@@ -17,6 +17,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -56,7 +58,15 @@ fun Modifier.glassBackdrop(backdrop: GlassBackdrop, background: Color): Modifier
         }
 
 /** One glass body. Bodies closer than the merge distance flow into each other. */
-class GlassShape(val rect: Rect, val radius: Float, val tint: Color)
+class GlassShape(
+    val rect: Rect,
+    val radius: Float,
+    val tint: Color,
+    // [radius] is the top left corner; the others only differ on joined buttons.
+    val topRight: Float = radius,
+    val bottomRight: Float = radius,
+    val bottomLeft: Float = radius
+)
 
 /** Light that wells up under the finger and spreads across the glass around it. */
 class GlassGlow(val center: Offset, val radius: Float, val strength: Float)
@@ -102,11 +112,16 @@ class LiquidGlassRenderer(private val light: Boolean = false) {
             drawLiquid(backdrop, glassLayer, originInRoot, shapes, indicator, mergeDistance, rim, glow, blur, shadow, firstMergeDistance)
         } else {
             (shapes + indicator).forEach {
-                drawRoundRect(
-                    color = it.tint.copy(alpha = maxOf(it.tint.alpha, 0.94f)),
-                    topLeft = it.rect.topLeft,
-                    size = it.rect.size,
-                    cornerRadius = CornerRadius(it.radius, it.radius)
+                val outline = RoundRect(
+                    rect = it.rect,
+                    topLeft = CornerRadius(it.radius),
+                    topRight = CornerRadius(it.topRight),
+                    bottomRight = CornerRadius(it.bottomRight),
+                    bottomLeft = CornerRadius(it.bottomLeft)
+                )
+                drawPath(
+                    path = Path().apply { addRoundRect(outline) },
+                    color = it.tint.copy(alpha = maxOf(it.tint.alpha, 0.94f))
                 )
             }
         }
@@ -128,14 +143,18 @@ class LiquidGlassRenderer(private val light: Boolean = false) {
     ) {
         val runtime = shader as RuntimeShader
         val rects = FloatArray(MaxGlassShapes * 4)
-        val radii = FloatArray(MaxGlassShapes)
+        val radii = FloatArray(MaxGlassShapes * 4)
         val tints = FloatArray(MaxGlassShapes * 4)
         shapes.take(MaxGlassShapes).forEachIndexed { i, shape ->
             rects[i * 4] = shape.rect.center.x
             rects[i * 4 + 1] = shape.rect.center.y
             rects[i * 4 + 2] = shape.rect.width / 2f
             rects[i * 4 + 3] = shape.rect.height / 2f
-            radii[i] = minOf(shape.radius, shape.rect.minDimension / 2f)
+            val most = shape.rect.minDimension / 2f
+            radii[i * 4] = minOf(shape.radius, most)
+            radii[i * 4 + 1] = minOf(shape.topRight, most)
+            radii[i * 4 + 2] = minOf(shape.bottomRight, most)
+            radii[i * 4 + 3] = minOf(shape.bottomLeft, most)
             tints[i * 4] = shape.tint.red
             tints[i * 4 + 1] = shape.tint.green
             tints[i * 4 + 2] = shape.tint.blue
@@ -199,14 +218,17 @@ uniform float uBevel;
 uniform float uBend;
 uniform float uLight;
 uniform float4 uRect[6];
-uniform float uRadius[6];
+uniform float4 uRadius[6];
 uniform float4 uTint[6];
 uniform float4 uIndicator;
 uniform float4 uIndicatorTint;
 uniform float4 uRim;
 uniform float4 uGlow;
 
-float roundBox(float2 p, float4 r, float radius) {
+// Corner radii run top left, top right, bottom right, bottom left.
+float roundBox(float2 p, float4 r, float4 corners) {
+    float2 side = p.x < r.x ? float2(corners.x, corners.w) : float2(corners.y, corners.z);
+    float radius = p.y < r.y ? side.x : side.y;
     float2 q = abs(p - r.xy) - r.zw + radius;
     return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - radius;
 }
@@ -286,7 +308,7 @@ half4 main(float2 xy) {
     color = mix(color, tint.rgb, tint.a);
 
     if (uIndicator.z > 0.5) {
-        float ind = roundBox(xy, uIndicator, min(uIndicator.z, uIndicator.w));
+        float ind = roundBox(xy, uIndicator, float4(min(uIndicator.z, uIndicator.w)));
         float inside = 1.0 - smoothstep(-1.0, 1.0, ind);
         color = mix(color, uIndicatorTint.rgb, inside * uIndicatorTint.a);
         float ring = inside * (1.0 - smoothstep(0.0, 1.0 * uDensity, -ind));

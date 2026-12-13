@@ -1,5 +1,7 @@
 package com.aol.moneytracker.presentation.screens.stats
 
+import com.aol.moneytracker.presentation.components.HeaderHeight
+import com.aol.moneytracker.presentation.components.ControlHeight
 import androidx.compose.runtime.CompositionLocalProvider
 import com.aol.moneytracker.presentation.components.LocalGlassBackdrop
 import com.aol.moneytracker.presentation.components.rememberGlassBackdrop
@@ -71,6 +73,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -117,7 +120,7 @@ fun StatsScreen(
     var selectedCategoryId by remember { mutableStateOf<String?>(null) }
 
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topBarHeight = 52.dp
+    val topBarHeight = HeaderHeight
     val topScrimHeight = statusBarHeight + topBarHeight + 48.dp
     val listState = rememberLazyListState()
 
@@ -198,7 +201,7 @@ fun StatsScreen(
                         },
                         triggerLeadingIcon = null,
                         triggerShape = CircleShape,
-                        triggerHeight = 38.dp,
+                        triggerHeight = ControlHeight,
                         triggerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         triggerBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
                         menuAlignment = Alignment.TopStart,
@@ -350,7 +353,7 @@ fun StatsTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .height(52.dp)
+                .height(HeaderHeight)
                 .padding(horizontal = 20.dp)
         ) {
             Row(
@@ -362,10 +365,15 @@ fun StatsTopBar(
                     text = stringResource(R.string.stats_title),
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp,
+                        // The longest title and the period pill only both fit at full size on wider phones.
+                        fontSize = if (LocalConfiguration.current.screenWidthDp < 400) 20.sp else 23.sp,
                         letterSpacing = (-0.3).sp
                     ),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // The title gives way, never the period pill.
+                    modifier = Modifier.weight(1f, fill = false)
                 )
 
                 if (months.isNotEmpty()) {
@@ -376,7 +384,7 @@ fun StatsTopBar(
                         dropdownName = "StatsMonthDropdown",
                         glassTrigger = true,
                         triggerShape = CircleShape,
-                        triggerHeight = 38.dp,
+                        triggerHeight = ControlHeight,
                         triggerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         triggerBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
                         modifier = Modifier
@@ -411,7 +419,7 @@ fun ChartViewToggle(
                 onClick = { onToggle(false) },
                 shape = CircleShape,
                 color = if (!isDonutView) MaterialTheme.colorScheme.primary else Color.Transparent,
-                modifier = Modifier.size(34.dp).liquidTouch(CircleShape)
+                modifier = Modifier.size(ControlHeight - 6.dp).liquidTouch(CircleShape)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -430,7 +438,7 @@ fun ChartViewToggle(
                 onClick = { onToggle(true) },
                 shape = CircleShape,
                 color = if (isDonutView) MaterialTheme.colorScheme.primary else Color.Transparent,
-                modifier = Modifier.size(34.dp).liquidTouch(CircleShape)
+                modifier = Modifier.size(ControlHeight - 6.dp).liquidTouch(CircleShape)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

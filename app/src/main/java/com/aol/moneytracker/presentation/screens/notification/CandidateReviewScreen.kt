@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.notification
 
+import com.aol.moneytracker.presentation.components.ControlHeight
 import androidx.compose.ui.graphics.Color
 import com.aol.moneytracker.presentation.components.liquidTouch
 import android.widget.Toast
@@ -388,7 +389,7 @@ private fun CandidateCard(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp).liquidTouch(CircleShape)
+                        .height(ControlHeight).liquidTouch(CircleShape)
                 ) {
                     Text(
                         text = stringResource(R.string.candidate_reject),
@@ -408,7 +409,7 @@ private fun CandidateCard(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp).liquidTouch(CircleShape)
+                        .height(ControlHeight).liquidTouch(CircleShape)
                 ) {
                     Text(
                         text = stringResource(R.string.candidate_review),
@@ -510,7 +511,7 @@ private fun CandidateConfirmSheet(
                     border = null,
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp).liquidTouch(
+                        .height(ControlHeight).liquidTouch(
                             CircleShape,
                             glass = if (!isSubmitting) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
                         )
@@ -533,7 +534,7 @@ private fun CandidateConfirmSheet(
                     ),
                     modifier = Modifier
                         .weight(1.35f)
-                        .height(50.dp).liquidTouch(
+                        .height(ControlHeight).liquidTouch(
                             CircleShape,
                             glass = if (selectedWalletId != null && !isSubmitting && candidate.isConfirmable) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
                         )

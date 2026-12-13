@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.settings
 
+import com.aol.moneytracker.presentation.components.ControlHeight
 import androidx.compose.ui.graphics.RectangleShape
 import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.compose.foundation.BorderStroke
@@ -222,7 +223,7 @@ fun SettingsBackButton(
         border = BorderStroke(0.7.dp, borderColor),
         modifier = modifier
             .padding(start = 8.dp)
-            .size(36.dp).liquidTouch(CircleShape)
+            .size(ControlHeight).liquidTouch(CircleShape)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(

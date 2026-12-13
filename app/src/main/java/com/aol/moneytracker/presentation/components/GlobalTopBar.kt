@@ -47,7 +47,7 @@ fun GlobalTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .height(52.dp)
+                .height(HeaderHeight)
                 .padding(horizontal = 20.dp)
         ) {
             // Left: Settings
@@ -58,7 +58,7 @@ fun GlobalTopBar(
                 border = null,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .size(38.dp)
+                    .size(ControlHeight)
                     .liquidTouch(
                         CircleShape,
                         glass = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f)
@@ -85,7 +85,7 @@ fun GlobalTopBar(
                     dropdownName = "HomeMonthDropdown",
                     glassTrigger = true,
                     triggerShape = CircleShape,
-                    triggerHeight = 38.dp,
+                    triggerHeight = ControlHeight,
                     triggerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     triggerBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
                     menuAlignment = Alignment.TopCenter,
@@ -101,7 +101,7 @@ fun GlobalTopBar(
                 border = null,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .size(38.dp)
+                    .size(ControlHeight)
                     .liquidTouch(
                         CircleShape,
                         glass = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f)

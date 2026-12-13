@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.add
 
+import com.aol.moneytracker.presentation.components.ControlHeight
 import com.aol.moneytracker.util.LanguageManager
 import java.util.Date
 import java.text.SimpleDateFormat
@@ -294,7 +295,7 @@ fun AddTransactionScreen(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp).liquidTouch(
+                        .height(ControlHeight).liquidTouch(
                             CircleShape,
                             glass = if (isValid) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
                         )
@@ -405,7 +406,7 @@ fun AddTransactionScreen(
                                 modifier = Modifier
                                     .align(Alignment.CenterEnd)
                                     .padding(end = 18.dp)
-                                    .size(40.dp).liquidTouch(CircleShape)
+                                    .size(ControlHeight).liquidTouch(CircleShape)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
@@ -629,7 +630,7 @@ fun AddTransactionScreen(
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(34.dp).liquidTouch(RoundedCornerShape(10.dp))
+                                        .height(ControlHeight).liquidTouch(RoundedCornerShape(10.dp))
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
@@ -1244,7 +1245,7 @@ private fun TxDateTimeFieldsRow(
             ),
             modifier = Modifier
                 .weight(1.55f)
-                .height(54.dp).liquidTouch(RoundedCornerShape(14.dp))
+                .height(ControlHeight).liquidTouch(RoundedCornerShape(14.dp))
         ) {
             Row(
                 modifier = Modifier
@@ -1285,7 +1286,7 @@ private fun TxDateTimeFieldsRow(
             ),
             modifier = Modifier
                 .weight(0.85f)
-                .height(54.dp).liquidTouch(RoundedCornerShape(14.dp))
+                .height(ControlHeight).liquidTouch(RoundedCornerShape(14.dp))
         ) {
             Row(
                 modifier = Modifier
@@ -1366,7 +1367,7 @@ private fun TxDateTimePickerSheet(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp).liquidTouch(
+                            .height(ControlHeight).liquidTouch(
                             CircleShape,
                             glass = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
                         )
@@ -1395,7 +1396,7 @@ private fun TxDateTimePickerSheet(
                         ),
                         modifier = Modifier
                             .weight(1.35f)
-                            .height(48.dp).liquidTouch(
+                            .height(ControlHeight).liquidTouch(
                             CircleShape,
                             glass = MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
                         )
@@ -1459,7 +1460,7 @@ private fun TxDateTimePickerSheet(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .height(38.dp).liquidTouch(RoundedCornerShape(12.dp))
+                            .height(ControlHeight).liquidTouch(RoundedCornerShape(12.dp))
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
@@ -1508,7 +1509,7 @@ private fun TxDateTimePickerSheet(
                                     displayedMonth -= 1
                                 }
                             },
-                            modifier = Modifier.size(36.dp).liquidTouch(CircleShape)
+                            modifier = Modifier.size(ControlHeight).liquidTouch(CircleShape)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
@@ -1535,7 +1536,7 @@ private fun TxDateTimePickerSheet(
                                     displayedMonth += 1
                                 }
                             },
-                            modifier = Modifier.size(36.dp).liquidTouch(CircleShape)
+                            modifier = Modifier.size(ControlHeight).liquidTouch(CircleShape)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -1709,7 +1710,7 @@ private fun TxDateTimePickerSheet(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .height(36.dp).liquidTouch(RoundedCornerShape(12.dp))
+                            .height(ControlHeight).liquidTouch(RoundedCornerShape(12.dp))
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
@@ -2100,7 +2101,7 @@ private fun TxPurchasedItemEditorSheet(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp).liquidTouch(
+                        .height(ControlHeight).liquidTouch(
                             CircleShape,
                             glass = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
                         )
@@ -2130,7 +2131,7 @@ private fun TxPurchasedItemEditorSheet(
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, disabledContainerColor = Color.Transparent),
                     modifier = Modifier
                         .weight(1.35f)
-                        .height(48.dp).liquidTouch(
+                        .height(ControlHeight).liquidTouch(
                             CircleShape,
                             glass = if (canSave) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
                         )
@@ -2176,7 +2177,7 @@ private fun TxPurchasedItemEditorSheet(
                         onClick = { if (itemQty > 1) itemQty-- },
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        modifier = Modifier.size(36.dp).liquidTouch(CircleShape)
+                        modifier = Modifier.size(ControlHeight).liquidTouch(CircleShape)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -2197,7 +2198,7 @@ private fun TxPurchasedItemEditorSheet(
                         onClick = { itemQty++ },
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(36.dp).liquidTouch(CircleShape)
+                        modifier = Modifier.size(ControlHeight).liquidTouch(CircleShape)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -2298,7 +2299,7 @@ private fun TxLocationPickerSheet(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp).liquidTouch(
+                        .height(ControlHeight).liquidTouch(
                             CircleShape,
                             glass = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
                         )
@@ -2319,7 +2320,7 @@ private fun TxLocationPickerSheet(
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, disabledContainerColor = Color.Transparent),
                     modifier = Modifier
                         .weight(1.35f)
-                        .height(48.dp).liquidTouch(
+                        .height(ControlHeight).liquidTouch(
                             CircleShape,
                             glass = MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
                         )

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aol.moneytracker.R
 
 /**
@@ -149,7 +150,7 @@ fun UniversalSubScreenScaffold(
 
     // Top bar occupies statusBarHeight + 64.dp; TopFadeScrim extends 48.dp below the TopAppBar
     // so when scrolled, the TopAppBar and content below it blend seamlessly without a hard cutoff.
-    val topBarTotalHeight = statusBarHeight + 62.dp
+    val topBarTotalHeight = statusBarHeight + HeaderHeight + 8.dp
     val topScrimHeight = statusBarHeight + 112.dp
     val bottomBarActionHeight = if (bottomBar != null) 74.dp else 0.dp
 
@@ -235,7 +236,10 @@ fun UniversalSubScreenScaffold(
             title = {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 23.sp
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(start = 10.dp)
                 )
@@ -285,7 +289,7 @@ fun UniversalBackButton(
         color = Color.Transparent,
         border = null,
         modifier = modifier
-            .size(38.dp)
+            .size(ControlHeight)
             .liquidTouch(
                 CircleShape,
                 glass = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)

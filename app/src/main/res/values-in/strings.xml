@@ -283,4 +283,9 @@
     <string name="date_today">Hari ini</string>
     <string name="date_yesterday">Kemarin</string>
     <string name="date_two_days_ago">2 hari lalu</string>
+    <string name="wallet_action_edit">Ubah</string>
+    <string name="wallet_hide_balance">Sembunyikan saldo</string>
+    <string name="wallet_show_balance">Tampilkan saldo</string>
+    <string name="wallet_open_card">Buka kartu</string>
+    <string name="wallet_no_transactions">Belum ada transaksi di akun ini</string>
 </resources>

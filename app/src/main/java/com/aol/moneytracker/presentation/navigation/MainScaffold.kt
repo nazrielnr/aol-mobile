@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.navigation
 
+import androidx.compose.runtime.LaunchedEffect
 import com.aol.moneytracker.presentation.components.LocalMenuBackdrop
 import com.aol.moneytracker.presentation.components.LocalGlassBackdrop
 import androidx.compose.runtime.CompositionLocalProvider
@@ -134,6 +135,15 @@ fun MainScaffold(
     // Google Assistant-style Voice Input Popup state
     var isVoicePopupOpen by remember { mutableStateOf(false) }
 
+    // An open wallet card swipes between wallets, so the tabs stop swiping while it is up.
+    var isWalletCardOpen by remember { mutableStateOf(false) }
+    // Opening a card while the tabs are still gliding must not freeze them between two pages.
+    LaunchedEffect(isWalletCardOpen) {
+        if (isWalletCardOpen && pagerState.currentPageOffsetFraction != 0f) {
+            pagerState.animateScrollToPage(pagerState.currentPage)
+        }
+    }
+
     // Currently hovered option index during press-hold-drag: 0 = Voice (Left), 1 = Camera (Center-Top), 2 = Manual (Right)
     var hoveredOptionIndex by remember { mutableStateOf<Int?>(null) }
 
@@ -212,6 +222,7 @@ fun MainScaffold(
                         .fillMaxSize()
                         .glassBackdrop(backdrop, MaterialTheme.colorScheme.background),
                     beyondViewportPageCount = 3,
+                    userScrollEnabled = !(isWalletCardOpen && pagerState.currentPage == 1),
                     key = { page -> page }
                 ) { page ->
                     Box(
@@ -257,8 +268,12 @@ fun MainScaffold(
                                 )
                             }
                             1 -> {
+                                val walletData by homeViewModel.uiState.collectAsState()
                                 WalletScreen(
-                                    selectedMonth = selectedMonth
+                                    transactions = walletData.allTransactions,
+                                    isActive = pagerState.currentPage == 1,
+                                    onCardOpenChange = { isWalletCardOpen = it },
+                                    onDeleteTransaction = homeViewModel::deleteTransaction
                                 )
                             }
                             2 -> {

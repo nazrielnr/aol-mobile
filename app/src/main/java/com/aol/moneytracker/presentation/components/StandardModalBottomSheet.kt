@@ -4,7 +4,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -21,14 +20,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -45,18 +42,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.SheetState
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,7 +61,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -110,32 +100,60 @@ object StandardModalSheetDefaults {
     val DragHandleWidth: Dp = 32.dp
     val DragHandleHeight: Dp = 4.dp
     val DragDismissVelocityThreshold: Dp = 125.dp
-    const val DragDismissFraction: Float = 0.2f
+    const val DragDismissFraction: Float = 0.25f
+    /** Spring stiffness for rising and springing back; about 0.45s to rest, like iOS. */
+    const val OpenStiffness: Float = 230f
+    const val CloseStiffness: Float = 320f
 }
 
 @Stable
-@OptIn(ExperimentalMaterial3Api::class)
 class StandardModalSheetState internal constructor(
-    internal val sheetState: SheetState,
     private val scope: CoroutineScope,
     private val onDismissRequest: () -> Unit,
     private val dismissible: Boolean,
     private val dismissVelocityThreshold: Float
 ) {
     private var dismissing = false
-    private var sheetHeight = 0f
-    private var settleJob: Job? = null
+    private var motion: Job? = null
+    private var pulled = 0f
 
+    internal var sheetHeight by mutableFloatStateOf(0f)
+        private set
+
+    /** False until the sheet has been measured and started to rise. */
+    internal var presented by mutableStateOf(false)
+        private set
+
+    /** How far the sheet sits below its resting place; negative while pulled above it. */
     internal var dragOffset by mutableFloatStateOf(0f)
         private set
 
-    fun dismiss(afterDismiss: (() -> Unit)? = null) {
+    /** 0 while off screen, 1 at rest. */
+    internal val progress: Float
+        get() = if (presented && sheetHeight > 0f) {
+            (1f - dragOffset / sheetHeight).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+
+    internal fun present() {
+        if (dismissing || presented) return
+        dragOffset = sheetHeight
+        presented = true
+        motion = scope.launch { moveTo(0f, 0f, StandardModalSheetDefaults.OpenStiffness) }
+    }
+
+    fun dismiss(afterDismiss: (() -> Unit)? = null) = dismiss(0f, afterDismiss)
+
+    private fun dismiss(velocity: Float, afterDismiss: (() -> Unit)?) {
         if (dismissing) return
         dismissing = true
-        settleJob?.cancel()
-        scope.launch {
+        motion?.cancel()
+        motion = scope.launch {
             try {
-                sheetState.hide()
+                if (presented) {
+                    moveTo(sheetHeight, velocity, StandardModalSheetDefaults.CloseStiffness)
+                }
             } finally {
                 onDismissRequest()
                 afterDismiss?.invoke()
@@ -143,50 +161,59 @@ class StandardModalSheetState internal constructor(
         }
     }
 
-    internal fun finishDismiss() {
-        if (dismissing) return
-        dismissing = true
-        settleJob?.cancel()
-        onDismissRequest()
+    private suspend fun moveTo(target: Float, velocity: Float, stiffness: Float) {
+        animate(
+            initialValue = dragOffset,
+            targetValue = target,
+            initialVelocity = velocity,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = stiffness,
+                // Coarse on the way out: the last few pixels are already off screen.
+                visibilityThreshold = if (target == 0f) 0.5f else 8f
+            )
+        ) { value, _ -> dragOffset = value }
     }
 
     internal fun updateSheetHeight(height: Int) {
         sheetHeight = height.toFloat()
     }
 
-    internal fun dragBy(delta: Float): Float {
-        if (!dismissible || dismissing) return 0f
-        settleJob?.cancel()
-        val previousOffset = dragOffset
-        dragOffset = (dragOffset + delta).coerceAtLeast(0f)
-        return dragOffset - previousOffset
+    /** Catches the sheet wherever it is, even mid-flight. */
+    internal fun startDrag() {
+        if (dismissing) return
+        motion?.cancel()
+        pulled = dragOffset
+    }
+
+    internal fun dragBy(delta: Float) {
+        if (!dismissible || dismissing) return
+        pulled += delta
+        // Upwards it resists harder the further it goes.
+        dragOffset = if (pulled >= 0f) pulled else {
+            val reach = sheetHeight * 0.06f
+            -reach * (1f - 1f / (-pulled * 0.55f / reach.coerceAtLeast(1f) + 1f))
+        }
     }
 
     internal fun settleDrag(velocity: Float) {
-        if (dismissing || dragOffset == 0f) return
+        if (dismissing) return
         val draggedFarEnough = sheetHeight > 0f &&
             dragOffset >= sheetHeight * StandardModalSheetDefaults.DragDismissFraction
-        if (dismissible && (draggedFarEnough || velocity >= dismissVelocityThreshold)) {
-            dismiss()
+        val flungDown = velocity >= dismissVelocityThreshold
+        val flungUp = velocity <= -dismissVelocityThreshold
+        if (dismissible && !flungUp && (draggedFarEnough || flungDown)) {
+            dismiss(velocity.coerceAtLeast(0f), null)
             return
         }
 
-        settleJob?.cancel()
-        settleJob = scope.launch {
-            animate(
-                initialValue = dragOffset,
-                targetValue = 0f,
-                initialVelocity = velocity,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            ) { value, _ -> dragOffset = value }
+        motion?.cancel()
+        motion = scope.launch {
+            moveTo(0f, velocity, StandardModalSheetDefaults.OpenStiffness)
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun rememberStandardModalSheetState(
     onDismissRequest: () -> Unit,
@@ -197,14 +224,9 @@ fun rememberStandardModalSheetState(
     val dismissVelocityThreshold = with(density) {
         StandardModalSheetDefaults.DragDismissVelocityThreshold.toPx()
     }
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { dismissible || it != SheetValue.Hidden }
-    )
     val scope = rememberCoroutineScope()
-    return remember(sheetState, scope, dismissible, dismissVelocityThreshold) {
+    return remember(scope, dismissible, dismissVelocityThreshold) {
         StandardModalSheetState(
-            sheetState = sheetState,
             scope = scope,
             onDismissRequest = { currentOnDismissRequest.value() },
             dismissible = dismissible,
@@ -230,32 +252,6 @@ internal fun Modifier.blockBottomSheetBodyDrag(): Modifier {
         state = bodyDragState,
         orientation = Orientation.Vertical
     ).nestedScroll(BlockBottomSheetBodyDragConnection)
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun standardModalBottomSheetProperties(dismissible: Boolean = true) = ModalBottomSheetProperties(
-    shouldDismissOnBackPress = dismissible
-)
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun responsiveBottomSheetShape(sheetState: SheetState): Shape {
-    val density = LocalDensity.current
-    val statusBarHeight = WindowInsets.statusBars.getTop(density)
-    val isFullWidth by remember(sheetState) {
-        derivedStateOf {
-            val offset = try { sheetState.requireOffset() } catch (e: Exception) { Float.MAX_VALUE }
-            offset <= (statusBarHeight + 1f)
-        }
-    }
-
-    val cornerSize by animateDpAsState(
-        targetValue = if (isFullWidth) 0.dp else 28.dp,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "sheet_corner_animation"
-    )
-    return RoundedCornerShape(topStart = cornerSize, topEnd = cornerSize)
 }
 
 class StandardModalSheetScope internal constructor(
@@ -289,7 +285,7 @@ fun ModalTopBarButton(
         border = BorderStroke(0.7.dp, borderColor),
         shadowElevation = 0.dp,
         tonalElevation = 0.dp,
-        modifier = modifier.size(36.dp).liquidTouch(CircleShape)
+        modifier = modifier.size(ControlHeight).liquidTouch(CircleShape)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -302,7 +298,6 @@ fun ModalTopBarButton(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StandardModalBottomSheet(
     onDismissRequest: () -> Unit,
@@ -321,6 +316,7 @@ fun StandardModalBottomSheet(
         state = dragState,
         orientation = Orientation.Vertical,
         enabled = dismissible,
+        onDragStarted = { state.startDrag() },
         onDragStopped = { velocity -> state.settleDrag(velocity) }
     )
 
@@ -391,36 +387,30 @@ fun StandardModalBottomSheet(
         label = "SheetTopFadeAlpha"
     )
 
-    ModalBottomSheet(
-        onDismissRequest = state::finishDismiss,
-        modifier = Modifier
-            .onSizeChanged { state.updateSheetHeight(it.height) }
-            .graphicsLayer { translationY = state.dragOffset },
-        sheetState = state.sheetState,
-        properties = standardModalBottomSheetProperties(dismissible),
+    IosSheet(
+        state = state,
+        title = title,
         containerColor = containerColor,
-        dragHandle = {
+        dismissible = dismissible
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(dragModifier)
+                .padding(
+                    top = StandardModalSheetDefaults.DragHandleTopPadding,
+                    bottom = StandardModalSheetDefaults.DragHandleBottomPadding
+                ),
+            contentAlignment = Alignment.Center
+        ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .then(dragModifier)
-                    .padding(
-                        top = StandardModalSheetDefaults.DragHandleTopPadding,
-                        bottom = StandardModalSheetDefaults.DragHandleBottomPadding
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(StandardModalSheetDefaults.DragHandleWidth)
-                        .height(StandardModalSheetDefaults.DragHandleHeight)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
-                )
-            }
-        },
-        shape = responsiveBottomSheetShape(state.sheetState)
-    ) {
+                    .width(StandardModalSheetDefaults.DragHandleWidth)
+                    .height(StandardModalSheetDefaults.DragHandleHeight)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()

@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.notification
 
+import com.aol.moneytracker.presentation.components.ControlHeight
 import com.aol.moneytracker.presentation.components.liquidTouch
 import android.content.Context
 import androidx.compose.animation.animateColorAsState
@@ -293,7 +294,7 @@ fun NotificationScreen(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     ),
-                    modifier = Modifier.height(36.dp).liquidTouch(CircleShape)
+                    modifier = Modifier.height(ControlHeight).liquidTouch(CircleShape)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp),
@@ -662,7 +663,7 @@ private fun NotificationDetailBottomSheet(
                     border = null,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp).liquidTouch(
+                        .height(ControlHeight).liquidTouch(
                             CircleShape,
                             glass = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
                         )
@@ -693,7 +694,7 @@ private fun NotificationDetailBottomSheet(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp).liquidTouch(
+                        .height(ControlHeight).liquidTouch(
                             CircleShape,
                             glass = MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
                         )
