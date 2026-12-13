@@ -140,8 +140,9 @@ fun AddWalletScreen(
         )
     }
 
+    val customFallback = stringResource(R.string.wallet_custom_option)
     val resolvedCategory = if (isCustomCategory) {
-        customCategoryText.trim().ifBlank { "Kustom" }
+        customCategoryText.trim().ifBlank { customFallback }
     } else {
         selectedPresetCategory
     }
@@ -168,7 +169,7 @@ fun AddWalletScreen(
 
     UniversalSubScreenScaffold(
         title = if (isEditMode) {
-            "Konfigurasi Wallet"
+            stringResource(R.string.wallet_edit_title)
         } else {
             stringResource(R.string.wallet_new_account_title)
         },
@@ -183,36 +184,6 @@ fun AddWalletScreen(
                     .padding(bottom = navigationBarHeight),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedButton(
-                    onClick = onBackClick,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer
-                    ),
-                    border = null,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp).liquidTouch(
-                            CircleShape,
-                            glass = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
-                        )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.action_cancel),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp
-                        )
-                    )
-                }
-
                 Button(
                     onClick = {
                         val updatedGradient = FinLogoMapping.resolveCardGradient(
@@ -304,8 +275,6 @@ fun AddWalletScreen(
 
             // 2. Section: Institusi & Identitas Wallet
             item {
-                AddWalletSectionTitle(stringResource(R.string.wallet_new_account_section_institution))
-                Spacer(modifier = Modifier.height(10.dp))
                 AddWalletGroupCard {
                     Column(
                         modifier = Modifier
@@ -313,7 +282,6 @@ fun AddWalletScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         AddWalletCardRowHeader(
-                            icon = Icons.Outlined.AccountBalance,
                             title = stringResource(R.string.wallet_config_provider_label)
                         )
 
@@ -327,12 +295,12 @@ fun AddWalletScreen(
                             val tabs = listOf(
                                 Triple(
                                     FinCategory.BANK,
-                                    stringResource(R.string.wallet_category_tab_bank, FinLogoMapping.banks.size),
+                                    stringResource(R.string.wallet_category_tab_bank),
                                     Icons.Outlined.AccountBalance
                                 ),
                                 Triple(
                                     FinCategory.EWALLET,
-                                    stringResource(R.string.wallet_category_tab_ewallet, FinLogoMapping.eWallets.size),
+                                    stringResource(R.string.wallet_category_tab_ewallet),
                                     Icons.Outlined.Payments
                                 ),
                                 Triple(
@@ -381,8 +349,7 @@ fun AddWalletScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         AddWalletCardRowHeader(
-                            icon = Icons.Outlined.Edit,
-                            title = "Nama Custom Wallet (Opsional)"
+                            title = stringResource(R.string.wallet_name_optional)
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -392,7 +359,7 @@ fun AddWalletScreen(
                             onValueChange = { walletName = it },
                             placeholder = {
                                 Text(
-                                    text = "Kosongkan untuk pakai nama $officialBankName",
+                                    text = officialBankName,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                                 )
                             },
@@ -418,7 +385,6 @@ fun AddWalletScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         AddWalletCardRowHeader(
-                            icon = Icons.Outlined.Category,
                             title = stringResource(R.string.wallet_config_type_label)
                         )
 
@@ -446,12 +412,6 @@ fun AddWalletScreen(
                                         .weight(1f)
                                         .padding(end = 12.dp)
                                 ) {
-                                    Text(
-                                        text = if (isCustomCategory) "Kategori Kustom" else "Kategori Terpilih",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = resolvedCategory,
                                         style = MaterialTheme.typography.bodyMedium.copy(
@@ -487,7 +447,7 @@ fun AddWalletScreen(
                                 onValueChange = { customCategoryText = it },
                                 placeholder = {
                                     Text(
-                                        text = "Ketik kategori kustom (mis. Dana Liburan, Kos)",
+                                        text = stringResource(R.string.wallet_custom_category_hint),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                                     )
                                 },
@@ -509,8 +469,6 @@ fun AddWalletScreen(
 
             // 3. Section: Saldo & Identitas Rekening
             item {
-                AddWalletSectionTitle(stringResource(R.string.wallet_new_account_section_details))
-                Spacer(modifier = Modifier.height(10.dp))
                 AddWalletGroupCard {
                     // Row 1: Saldo Awal / Saat Ini (Rp) + Quick Nominal Chips
                     Column(
@@ -519,7 +477,6 @@ fun AddWalletScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         AddWalletCardRowHeader(
-                            icon = Icons.Outlined.AccountBalanceWallet,
                             title = if (isEditMode) {
                                 stringResource(R.string.wallet_config_balance_label)
                             } else {
@@ -603,25 +560,18 @@ fun AddWalletScreen(
                             }
                         }
                     }
-                }
-            }
 
-            // 4. Section: Pengaturan Tampilan Wallet (Toggle for Category on Card + List)
-            item {
-                AddWalletSectionTitle("Pengaturan Tampilan Wallet")
-                Spacer(modifier = Modifier.height(10.dp))
-                AddWalletGroupCard {
+                    AddWalletGroupDivider()
+
                     AddWalletSwitchRow(
-                        icon = Icons.Outlined.Category,
-                        title = "Tampilkan Kategori Akun",
-                        subtitle = "Perlihatkan kategori di kartu wallet dan daftar rekening",
+                        title = stringResource(R.string.wallet_show_category),
                         checked = showCategoryOnCard,
                         onCheckedChange = { showCategoryOnCard = it }
                     )
                 }
             }
 
-            // 5. Optional Delete Account Row in Edit Mode
+            // 4. Optional Delete Account Row in Edit Mode
             if (isEditMode && canDelete && initialWallet != null && onDeleteWallet != null) {
                 item {
                     Surface(
@@ -661,16 +611,11 @@ fun AddWalletScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Hapus Akun Ini",
+                                    text = stringResource(R.string.wallet_delete),
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontWeight = FontWeight.Bold
                                     ),
                                     color = MaterialTheme.colorScheme.error
-                                )
-                                Text(
-                                    text = "Hapus rekening/dompet ini dari daftar akun Anda",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
                                 )
                             }
                         }
@@ -709,7 +654,7 @@ fun AddWalletScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    val allCategoryChoices = presetCategories + "Kustom (Ketik Sendiri)"
+                    val allCategoryChoices = presetCategories + stringResource(R.string.wallet_custom_option)
                     allCategoryChoices.forEachIndexed { index, option ->
                         val isCustomOption = index == allCategoryChoices.lastIndex
                         val isSelected = if (isCustomOption) {
@@ -777,36 +722,12 @@ fun AddWalletScreen(
 }
 
 @Composable
-private fun AddWalletCardRowHeader(
-    icon: ImageVector,
-    title: String
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface
-        )
-    }
+private fun AddWalletCardRowHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onSurface
+    )
 }
 
 @Composable
@@ -1056,9 +977,7 @@ private fun AddWalletGroupDivider() {
 
 @Composable
 private fun AddWalletSwitchRow(
-    icon: ImageVector,
     title: String,
-    subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -1068,33 +987,11 @@ private fun AddWalletSwitchRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.width(14.dp))
-
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 

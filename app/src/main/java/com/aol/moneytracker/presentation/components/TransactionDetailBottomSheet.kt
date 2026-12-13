@@ -390,7 +390,7 @@ fun TransactionDetailBottomSheet(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "Transfer Antar Rekening",
+                            text = stringResource(R.string.detail_transfer_title),
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp
@@ -492,7 +492,7 @@ fun TransactionDetailBottomSheet(
                     if (isTransfer && transferInfo != null) {
                         DetailWalletStackedRightRow(
                             leadIcon = Icons.Outlined.AccountBalanceWallet,
-                            label = "Dari Rekening",
+                            label = stringResource(R.string.detail_from_account),
                             topWalletInfo = transferInfo.fromTopWalletInfo,
                             providerKey = transferInfo.fromProviderKey,
                             bankName = transferInfo.fromBankWithCustom
@@ -505,7 +505,7 @@ fun TransactionDetailBottomSheet(
 
                         DetailWalletStackedRightRow(
                             leadIcon = Icons.Outlined.AccountBalanceWallet,
-                            label = "Ke Rekening",
+                            label = stringResource(R.string.detail_to_account),
                             topWalletInfo = transferInfo.toTopWalletInfo,
                             providerKey = transferInfo.toProviderKey,
                             bankName = transferInfo.toBankWithCustom
@@ -513,7 +513,7 @@ fun TransactionDetailBottomSheet(
                     } else if (walletInfo != null) {
                         DetailWalletStackedRightRow(
                             leadIcon = Icons.Outlined.AccountBalanceWallet,
-                            label = if (isIncome) "Rekening Tujuan" else stringResource(R.string.detail_label_payment_source),
+                            label = if (isIncome) stringResource(R.string.detail_dest_account) else stringResource(R.string.detail_label_payment_source),
                             topWalletInfo = walletInfo.topWalletInfoLabel,
                             providerKey = walletInfo.providerKey,
                             bankName = walletInfo.bankWithCustomLabel
@@ -583,7 +583,7 @@ fun TransactionDetailBottomSheet(
                             ) {
                                 DetailLeadLabel(
                                     leadIcon = Icons.Outlined.ShoppingBag,
-                                    label = "Rincian Barang / Pesanan"
+                                    label = stringResource(R.string.add_tx_items_label)
                                 )
 
                                 Box(
@@ -719,7 +719,7 @@ fun TransactionDetailBottomSheet(
                             ) {
                                 DetailLeadLabel(
                                     leadIcon = Icons.Outlined.LocationOn,
-                                    label = "Lokasi Pembayaran"
+                                    label = stringResource(R.string.add_tx_location_label)
                                 )
 
                                 Box(
@@ -743,7 +743,7 @@ fun TransactionDetailBottomSheet(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            text = "Buka Maps",
+                                            text = stringResource(R.string.action_open_maps),
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 11.sp

@@ -37,6 +37,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -178,7 +179,7 @@ fun <T> AppDropdownMenu(
         menuAlignment = menuAlignment,
         menuWidth = menuWidth,
         modifier = modifier,
-        triggerTint = if (glassTrigger) triggerContainerColor.copy(alpha = 0.35f) else triggerContainerColor,
+        triggerTint = if (glassTrigger) triggerContainerColor.copy(alpha = 0.92f) else triggerContainerColor,
         triggerOutline = if (glassTrigger) Color.Unspecified else triggerBorderColor,
         face = triggerFace,
         trigger = { onToggle ->
@@ -198,7 +199,7 @@ fun <T> AppDropdownMenu(
                     )
                     .liquidTouch(
                         triggerShape,
-                        glass = if (glassTrigger) triggerContainerColor.copy(alpha = 0.35f) else Color.Unspecified
+                        glass = if (glassTrigger) triggerContainerColor.copy(alpha = 0.92f) else Color.Unspecified
                     )
             ) {
                 triggerFace()
@@ -320,7 +321,7 @@ fun AppDropdownContainer(
     modifier: Modifier = Modifier,
     menuAlignment: Alignment = Alignment.TopStart,
     menuWidth: Dp = 240.dp,
-    triggerTint: Color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.35f),
+    triggerTint: Color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f),
     triggerOutline: Color = Color.Unspecified,
     face: @Composable () -> Unit = {},
     trigger: @Composable (onToggle: () -> Unit) -> Unit,
@@ -485,7 +486,7 @@ fun AppDropdownContainer(
                             // Soft all-around shadow that follows the growing body.
                             val shadow = (if (isDark) 0.22f else 0.065f) * ((progress - Handoff) / (1f - Handoff)).coerceIn(0f, 1f)
                             val open = progress.coerceIn(0f, 1f)
-                            val tint = lerpColor(triggerTint, containerColor.copy(alpha = 0.50f), open)
+                            val tint = lerpColor(triggerTint, containerColor.copy(alpha = 0.92f), open)
                             if (shadow > 0.001f) {
                                 val layers = 12
                                 for (i in layers downTo 1) {
@@ -604,7 +605,8 @@ fun AppDropdownContainer(
                                     null
                                 }
                             }
-                            // A long list on a short screen scrolls instead of losing its last row.
+                            // A long list scrolls instead of running under the bottom bar.
+                            .heightIn(max = 340.dp)
                             .verticalScroll(rememberScrollState())
                             .padding(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)

@@ -587,43 +587,14 @@ fun FinInstitutionSelectorTrigger(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = if (selectedInstitution.category == FinCategory.EWALLET) {
-                        "Ketuk untuk ganti E-Wallet"
-                    } else {
-                        "Ketuk untuk ganti Bank"
-                    },
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
 
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
-                border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = "Pilih",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.5.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-            }
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -650,9 +621,9 @@ fun FinInstitutionSelectorSheet(
     }
 
     val sheetTitle = when (category) {
-        FinCategory.EWALLET -> "Pilih E-Wallet"
-        FinCategory.BANK -> "Pilih Bank"
-        FinCategory.CASH -> "Dompet Tunai"
+        FinCategory.EWALLET -> stringResource(R.string.pick_ewallet)
+        FinCategory.BANK -> stringResource(R.string.pick_bank)
+        FinCategory.CASH -> stringResource(R.string.pick_cash)
     }
 
     val groupLabel = when (category) {
@@ -701,7 +672,7 @@ fun FinInstitutionSelectorSheet(
                         },
                         placeholder = {
                             Text(
-                                if (category == FinCategory.EWALLET) "Cari e-wallet..." else "Cari nama bank..."
+                                if (category == FinCategory.EWALLET) stringResource(R.string.search_ewallet) else stringResource(R.string.search_bank)
                             )
                         },
                         shape = RoundedCornerShape(14.dp),
@@ -722,7 +693,7 @@ fun FinInstitutionSelectorSheet(
             if (filtered.isEmpty()) {
                 item {
                     Text(
-                        text = "Tidak ditemukan hasil yang cocok.",
+                        text = stringResource(R.string.search_no_result),
                         modifier = Modifier.padding(24.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

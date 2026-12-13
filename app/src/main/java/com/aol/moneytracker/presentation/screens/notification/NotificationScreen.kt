@@ -2,7 +2,6 @@ package com.aol.moneytracker.presentation.screens.notification
 
 import com.aol.moneytracker.presentation.components.liquidTouch
 import android.content.Context
-import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -95,13 +94,6 @@ enum class NotificationCategory {
     TRANSACTION,
     INSIGHT,
     REMINDER
-}
-
-enum class NotificationFilter(@StringRes val labelRes: Int) {
-    ALL(R.string.notifications_filter_all),
-    UNREAD(R.string.notifications_filter_unread),
-    TRANSACTIONS(R.string.notifications_filter_transactions),
-    REMINDERS(R.string.notifications_filter_reminders)
 }
 
 data class AppNotification(
@@ -267,23 +259,10 @@ fun NotificationScreen(
     val currentLanguage by LanguageManager.currentLanguage.collectAsState()
     val isEnglish = currentLanguage == AppLanguage.ENGLISH
 
-    var selectedFilter by remember { mutableStateOf(NotificationFilter.ALL) }
     var selectedNotificationForDetail by remember { mutableStateOf<AppNotification?>(null) }
 
-    val filteredNotifications = remember(notifications.toList(), selectedFilter) {
-        notifications.filter { item ->
-            when (selectedFilter) {
-                NotificationFilter.ALL -> true
-                NotificationFilter.UNREAD -> !item.isRead
-                NotificationFilter.TRANSACTIONS -> item.category == NotificationCategory.TRANSACTION
-                NotificationFilter.REMINDERS ->
-                    item.category == NotificationCategory.REMINDER || item.category == NotificationCategory.INSIGHT
-            }
-        }
-    }
-
-    val groupedNotifications = remember(filteredNotifications, currentLanguage) {
-        filteredNotifications.groupBy { DateFormatter.formatDateGroup(it.timestampMillis) }
+    val groupedNotifications = remember(notifications.toList(), currentLanguage) {
+        notifications.groupBy { DateFormatter.formatDateGroup(it.timestampMillis) }
     }
 
     val listState = rememberLazyListState()
@@ -374,44 +353,11 @@ fun NotificationScreen(
                 )
             }
 
-            // 1. Clean Filter Pills Row (Directly at top, no redundant summary banner card)
-            item(key = "notif_filter_pills") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp, bottom = 6.dp)
-                ) {
-                    items(
-                        items = NotificationFilter.entries,
-                        key = { it.name }
-                    ) { filter ->
-                        val isSelected = selectedFilter == filter
-                        val badgeCount = when (filter) {
-                            NotificationFilter.UNREAD -> unreadCount
-                            else -> 0
-                        }
-                        NotificationFilterChip(
-                            label = stringResource(filter.labelRes),
-                            badgeCount = badgeCount,
-                            selected = isSelected,
-                            onClick = { selectedFilter = filter }
-                        )
-                    }
-                }
-            }
-
             // 2. Grouped Notification Items or Empty State
-            if (filteredNotifications.isEmpty()) {
+            if (notifications.isEmpty()) {
                 item(key = "notif_empty_state") {
                     Spacer(modifier = Modifier.height(36.dp))
-                    val emptyMsg = when (selectedFilter) {
-                        NotificationFilter.UNREAD -> stringResource(R.string.notifications_empty_unread)
-                        else -> stringResource(R.string.notifications_empty_category)
-                    }
-                    EmptyStateView(message = emptyMsg)
-
+                    EmptyStateView(message = stringResource(R.string.notifications_empty_category))
                 }
             } else {
                 groupedNotifications.entries.forEachIndexed { index, (dateGroup, itemsInGroup) ->
@@ -500,93 +446,6 @@ fun NotificationScreen(
                 selectedNotificationForDetail = null
             }
         )
-    }
-}
-
-@Composable
-private fun NotificationFilterChip(
-    label: String,
-    badgeCount: Int,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val containerColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        animationSpec = tween(150),
-        label = "filterChipBg"
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-        },
-        animationSpec = tween(150),
-        label = "filterChipBorder"
-    )
-
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = containerColor,
-        border = BorderStroke(
-            width = 1.dp,
-            color = borderColor
-        ),
-        modifier = Modifier.height(34.dp).liquidTouch(CircleShape)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 12.5.sp
-                ),
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-
-            if (badgeCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(
-                            if (selected) {
-                                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)
-                            } else {
-                                MoneyTrackerTheme.colors.notificationBadge
-                            }
-                        )
-                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = badgeCount.toString(),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            lineHeight = 12.sp
-                        ),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            Color.White
-                        }
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -1024,7 +883,7 @@ private fun NotificationDetailBottomSheet(
                         ) {
                             NotificationDetailLeadLabel(
                                 leadIcon = Icons.Outlined.AccountBalanceWallet,
-                                label = if (isIncome) "Rekening Tujuan" else stringResource(R.string.detail_label_payment_source)
+                                label = if (isIncome) stringResource(R.string.detail_dest_account) else stringResource(R.string.detail_label_payment_source)
                             )
 
                             Spacer(modifier = Modifier.width(12.dp))
@@ -1092,7 +951,7 @@ private fun NotificationDetailBottomSheet(
                         ) {
                             NotificationDetailLeadLabel(
                                 leadIcon = Icons.Outlined.LocationOn,
-                                label = if (isEnglish) "Location" else "Lokasi Pembayaran"
+                                label = stringResource(R.string.add_tx_location_label)
                             )
 
                             Spacer(modifier = Modifier.width(12.dp))
@@ -1183,7 +1042,7 @@ private fun NotificationDetailBottomSheet(
                             )
                         ) {
                             Text(
-                                text = if (isEnglish) "Mark as Unread" else "Tandai Belum Dibaca",
+                                text = stringResource(R.string.notification_mark_unread),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 11.5.sp

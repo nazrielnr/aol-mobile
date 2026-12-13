@@ -2,7 +2,6 @@ package com.aol.moneytracker.presentation.screens.settings
 
 import androidx.compose.ui.graphics.RectangleShape
 import com.aol.moneytracker.presentation.components.liquidTouch
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,19 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.Backup
-import androidx.compose.material.icons.filled.Brightness4
-import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.MonetizationOn
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -70,8 +58,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aol.moneytracker.BuildConfig
 import com.aol.moneytracker.R
 import com.aol.moneytracker.presentation.components.UniversalSubScreenScaffold
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
@@ -90,10 +80,6 @@ fun SettingsScreen(
     val currentLanguage by LanguageManager.currentLanguage.collectAsState()
     var isLanguageDialogOpen by remember { mutableStateOf(false) }
 
-    var isDailyReminderEnabled by remember { mutableStateOf(true) }
-    var isBiometricEnabled by remember { mutableStateOf(false) }
-    var isHideBalanceEnabled by remember { mutableStateOf(false) }
-
     UniversalSubScreenScaffold(
         title = stringResource(R.string.settings_title),
         onBackClick = onBackClick,
@@ -103,155 +89,11 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding
         ) {
-            // Profile Card
             item {
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(52.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "BB",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 18.sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(16.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "Biu Biu",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.badge_pro),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "biubiu@gmail.com",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                            contentDescription = stringResource(R.string.cd_edit_profile),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-
-            // Section 1: Preferensi & Tampilan
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-                SettingsSectionTitle(title = stringResource(R.string.settings_section_appearance))
-                Spacer(modifier = Modifier.height(8.dp))
-
                 SettingsGroupCard {
-                    // Quick Theme Mode Selector (Terang / Gelap)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (isDarkMode) Icons.Default.DarkMode else Icons.Default.LightMode,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Mode Tema Aplikasi",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = if (isDarkMode) "Aktif: Mode Gelap (Dark Mode)" else "Aktif: Mode Terang (Light Mode)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            ThemeModeSelectorChip(
-                                label = "Terang (Light)",
-                                icon = Icons.Default.LightMode,
-                                selected = !isDarkMode,
-                                onClick = { onDarkModeChange(false) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            ThemeModeSelectorChip(
-                                label = "Gelap (Dark)",
-                                icon = Icons.Default.DarkMode,
-                                selected = isDarkMode,
-                                onClick = { onDarkModeChange(true) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-
-                    SettingsDivider()
                     SettingsSwitchRow(
-                        icon = Icons.Default.Brightness4,
+                        icon = Icons.Default.DarkMode,
                         title = stringResource(R.string.settings_dark_mode_title),
-                        subtitle = stringResource(R.string.settings_dark_mode_subtitle),
                         checked = isDarkMode,
                         onCheckedChange = onDarkModeChange
                     )
@@ -262,131 +104,16 @@ fun SettingsScreen(
                         value = "${currentLanguage.flagEmoji} ${stringResource(currentLanguage.labelRes)}",
                         onClick = { isLanguageDialogOpen = true }
                     )
-                    SettingsDivider()
-                    SettingsNavigationRow(
-                        icon = Icons.Default.MonetizationOn,
-                        title = stringResource(R.string.settings_currency_title),
-                        value = stringResource(R.string.settings_currency_value),
-                        onClick = {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.toast_currency_active),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    )
-                    SettingsDivider()
-                    SettingsSwitchRow(
-                        icon = Icons.Default.Notifications,
-                        title = stringResource(R.string.settings_reminder_title),
-                        subtitle = stringResource(R.string.settings_reminder_subtitle),
-                        checked = isDailyReminderEnabled,
-                        onCheckedChange = { isDailyReminderEnabled = it }
-                    )
                 }
-            }
-
-            // Section 2: Keamanan & Privasi
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-                SettingsSectionTitle(title = stringResource(R.string.settings_section_security))
-                Spacer(modifier = Modifier.height(8.dp))
-
-                SettingsGroupCard {
-                    SettingsSwitchRow(
-                        icon = Icons.Default.Fingerprint,
-                        title = stringResource(R.string.settings_biometric_title),
-                        subtitle = stringResource(R.string.settings_biometric_subtitle),
-                        checked = isBiometricEnabled,
-                        onCheckedChange = { isBiometricEnabled = it }
-                    )
-                    SettingsDivider()
-                    SettingsSwitchRow(
-                        icon = Icons.Default.VisibilityOff,
-                        title = stringResource(R.string.settings_hide_balance_title),
-                        subtitle = stringResource(R.string.settings_hide_balance_subtitle),
-                        checked = isHideBalanceEnabled,
-                        onCheckedChange = { isHideBalanceEnabled = it }
-                    )
-                }
-            }
-
-            // Section 3: Data & Cadangan
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-                SettingsSectionTitle(title = stringResource(R.string.settings_section_data))
-                Spacer(modifier = Modifier.height(8.dp))
-
-                SettingsGroupCard {
-                    SettingsNavigationRow(
-                        icon = Icons.Default.Backup,
-                        title = stringResource(R.string.settings_cloud_backup_title),
-                        value = stringResource(R.string.settings_cloud_backup_value),
-                        onClick = {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.toast_cloud_backup_ready),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    )
-                    SettingsDivider()
-                    SettingsNavigationRow(
-                        icon = Icons.Default.CloudDownload,
-                        title = stringResource(R.string.settings_export_title),
-                        value = stringResource(R.string.settings_export_value),
-                        onClick = {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.toast_export_started),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    )
-                    SettingsDivider()
-                    SettingsNavigationRow(
-                        icon = Icons.Default.DeleteForever,
-                        title = stringResource(R.string.settings_clear_data_title),
-                        value = "",
-                        titleColor = MaterialTheme.colorScheme.error,
-                        onClick = {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.toast_clear_data_protected),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    )
-                }
-            }
-
-            // Section 4: Tentang & Bantuan
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-                SettingsSectionTitle(title = stringResource(R.string.settings_section_about))
-                Spacer(modifier = Modifier.height(8.dp))
-
-                SettingsGroupCard {
-                    SettingsNavigationRow(
-                        icon = Icons.Default.Info,
-                        title = stringResource(R.string.settings_version_title),
-                        value = stringResource(R.string.settings_version_value),
-                        onClick = {}
-                    )
-                    SettingsDivider()
-                    SettingsNavigationRow(
-                        icon = Icons.AutoMirrored.Filled.HelpOutline,
-                        title = stringResource(R.string.settings_help_center_title),
-                        value = "",
-                        onClick = {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.toast_contact_support),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.settings_footer, BuildConfig.VERSION_NAME),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp)
+                )
             }
         }
     }
@@ -403,12 +130,6 @@ fun SettingsScreen(
                         text = stringResource(R.string.settings_language_dialog_title),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.settings_language_dialog_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             },
@@ -459,11 +180,6 @@ fun SettingsScreen(
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                         ),
                                         color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = stringResource(languageOption.subtitleRes),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 RadioButton(
@@ -520,16 +236,6 @@ fun SettingsBackButton(
 }
 
 @Composable
-private fun SettingsSectionTitle(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 24.dp)
-    )
-}
-
-@Composable
 private fun SettingsGroupCard(
     content: @Composable () -> Unit
 ) {
@@ -564,8 +270,7 @@ private fun SettingsDivider() {
 private fun SettingsNavigationRow(
     icon: ImageVector,
     title: String,
-    value: String = "",
-    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    value: String,
     onClick: () -> Unit
 ) {
     Row(
@@ -585,7 +290,7 @@ private fun SettingsNavigationRow(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = titleColor,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -596,7 +301,7 @@ private fun SettingsNavigationRow(
         Text(
             text = title,
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = titleColor,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
 
@@ -622,7 +327,6 @@ private fun SettingsNavigationRow(
 private fun SettingsSwitchRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -657,12 +361,6 @@ private fun SettingsSwitchRow(
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
 
         Spacer(modifier = Modifier.width(10.dp))
@@ -677,65 +375,5 @@ private fun SettingsSwitchRow(
                 uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
             )
         )
-    }
-}
-
-@Composable
-private fun ThemeModeSelectorChip(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f)
-        },
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-            }
-        ),
-        modifier = modifier.height(42.dp).liquidTouch(RoundedCornerShape(14.dp))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 12.5.sp
-                ),
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-        }
     }
 }

@@ -78,9 +78,9 @@ class TransferWalletActivity : ComponentActivity() {
                                 }
 
                                 val transferTitle = if (note.isNotBlank()) {
-                                    "Transfer ke $toName ($note)"
+                                    getString(R.string.transfer_to_title, toName) + " ($note)"
                                 } else {
-                                    "Transfer ke $toName"
+                                    getString(R.string.transfer_to_title, toName)
                                 }
 
                                 val transferTx = Transaction(

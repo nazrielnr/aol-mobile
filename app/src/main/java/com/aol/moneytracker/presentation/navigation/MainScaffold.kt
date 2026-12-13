@@ -61,12 +61,10 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -96,7 +94,6 @@ import com.aol.moneytracker.presentation.components.glassBackdrop
 import com.aol.moneytracker.presentation.components.rememberGlassBackdrop
 import com.aol.moneytracker.presentation.components.VoiceAssistantPopupOverlay
 import com.aol.moneytracker.presentation.screens.activity.ActivityScreen
-import com.aol.moneytracker.presentation.screens.add.AddTransactionBottomSheet
 import com.aol.moneytracker.presentation.screens.home.HomeScreen
 import com.aol.moneytracker.presentation.screens.home.HomeViewModel
 import com.aol.moneytracker.presentation.screens.stats.StatsScreen
@@ -127,7 +124,6 @@ fun MainScaffold(
     val view = LocalView.current
     val density = LocalDensity.current
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
-    var isAddSheetVisible by remember { mutableStateOf(false) }
 
     // Mode 1: Normal Tap -> Vertical Pill Popup (Lead Icon + Text)
     var isTapMenuOpen by remember { mutableStateOf(false) }
@@ -141,13 +137,6 @@ fun MainScaffold(
     // Currently hovered option index during press-hold-drag: 0 = Voice (Left), 1 = Camera (Center-Top), 2 = Manual (Right)
     var hoveredOptionIndex by remember { mutableStateOf<Int?>(null) }
 
-    // Prefill data passed to AddTransactionBottomSheet
-    var initialTitle by remember { mutableStateOf("") }
-    var initialAmount by remember { mutableLongStateOf(0L) }
-    var initialType by remember { mutableStateOf(TransactionType.EXPENSE) }
-    var initialCategoryId by remember { mutableStateOf<String?>(null) }
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val snackbarHostState = remember { SnackbarHostState() }
     val backdrop = rememberGlassBackdrop()
     val coroutineScope = rememberCoroutineScope()
@@ -535,38 +524,6 @@ fun MainScaffold(
                 }
             )
         }
-    }
-
-    // 8. Compact & Clean Add Transaction Modal
-    if (isAddSheetVisible) {
-        AddTransactionBottomSheet(
-            sheetState = sheetState,
-            initialTitle = initialTitle,
-            initialAmount = initialAmount,
-            initialType = initialType,
-            initialCategoryId = initialCategoryId,
-            onDismiss = { isAddSheetVisible = false },
-            onSave = { newTransaction ->
-                homeViewModel.addTransaction(newTransaction) { success ->
-                    if (success) {
-                        WalletStateHolder.applyTransactionEffect(context, newTransaction)
-                        coroutineScope.launch {
-                            sheetState.hide()
-                            isAddSheetVisible = false
-                            snackbarHostState.showSnackbar(
-                                context.getString(R.string.snackbar_transaction_saved, newTransaction.title)
-                            )
-                        }
-                    } else {
-                        Toast.makeText(
-                            context,
-                            R.string.error_transaction_save_failed,
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                }
-            }
-        )
     }
 }
 

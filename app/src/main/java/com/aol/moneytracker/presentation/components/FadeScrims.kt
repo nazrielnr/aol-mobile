@@ -288,7 +288,7 @@ fun UniversalBackButton(
             .size(38.dp)
             .liquidTouch(
                 CircleShape,
-                glass = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f)
+                glass = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
             )
     ) {
         Box(contentAlignment = Alignment.Center) {

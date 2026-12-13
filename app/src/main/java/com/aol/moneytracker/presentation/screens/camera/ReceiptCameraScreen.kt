@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.camera
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.shape.CircleShape
 import com.aol.moneytracker.presentation.components.liquidTouch
 import android.app.DatePickerDialog
@@ -133,20 +134,20 @@ fun ReceiptCameraScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             UniversalBackButton(onClick = onBackClick)
             Text(
-                text = "Pindai struk",
+                text = stringResource(R.string.receipt_title),
                 modifier = Modifier.padding(start = 14.dp),
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
             )
         }
         Text(
-            text = "Foto atau pilih gambar. Teks diproses langsung di perangkat.",
+            text = stringResource(R.string.receipt_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (bitmap != null) {
             Image(
                 bitmap = bitmap!!.asImageBitmap(),
-                contentDescription = "Pratinjau foto struk",
+                contentDescription = stringResource(R.string.cd_receipt_preview),
                 modifier = Modifier.fillMaxWidth().height(220.dp)
             )
         }
@@ -166,20 +167,20 @@ fun ReceiptCameraScreen(
         if (isProcessing) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                Text("Membaca struk…")
+                Text(stringResource(R.string.receipt_reading))
             }
         }
         errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (rawText.isNotBlank()) {
-            Text("Periksa hasil pembacaan sebelum disimpan", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.receipt_review), style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = merchant, onValueChange = { merchant = it },
-                label = { Text("Nama toko / tujuan pembayaran") },
+                label = { Text(stringResource(R.string.receipt_merchant)) },
                 modifier = Modifier.fillMaxWidth(), singleLine = true
             )
             OutlinedTextField(
                 value = amountText, onValueChange = { amountText = it.filter(Char::isDigit) },
-                label = { Text("Nominal (Rp)") },
+                label = { Text(stringResource(R.string.add_tx_amount_label)) },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
@@ -195,8 +196,7 @@ fun ReceiptCameraScreen(
                     },
                     calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)
                 ).show()
-            }) { Text("Tanggal: ${dateFormatter.format(Date(dateMillis))}") }
-            Text("Cuplikan teks: ${rawText.take(500)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }) { Text(stringResource(R.string.receipt_date, dateFormatter.format(Date(dateMillis)))) }
             Spacer(Modifier.height(4.dp))
             Button(
                 onClick = {
@@ -215,7 +215,7 @@ fun ReceiptCameraScreen(
                 },
                 modifier = Modifier.fillMaxWidth().height(40.dp).liquidTouch(CircleShape),
                 enabled = merchant.isNotBlank() && (amountText.toLongOrNull() ?: 0L) > 0L
-            ) { Text("Simpan transaksi") }
+            ) { Text(stringResource(R.string.receipt_save)) }
         }
     }
 }

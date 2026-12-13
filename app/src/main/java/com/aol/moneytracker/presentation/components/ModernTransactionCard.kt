@@ -123,17 +123,11 @@ fun ModernTransactionCard(
                     } else {
                         walletInfo?.providerKey ?: "bca"
                     }
-                    val categoryLabel = context.getString(category.nameRes)
+                    // The logo already names the account, so the text only says what it was spent on.
                     val subtitleLabel = if (isTransfer) {
-                        listOf(categoryLabel, transferInfo?.routeLabel)
-                            .filterNotNull()
-                            .filter { it.isNotBlank() }
-                            .joinToString(" • ")
+                        transferInfo?.routeLabel.orEmpty()
                     } else {
-                        listOf(categoryLabel, walletInfo?.bankWithCustomLabel)
-                            .filterNotNull()
-                            .filter { it.isNotBlank() }
-                            .joinToString(" • ")
+                        stringResource(category.nameRes)
                     }
 
                     FinLogoCircleBadge(

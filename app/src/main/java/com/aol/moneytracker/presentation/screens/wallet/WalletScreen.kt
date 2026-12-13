@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -30,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -326,67 +324,43 @@ fun WalletScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Belum ada rekening",
+                            text = stringResource(R.string.wallet_empty_title),
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Tambahkan rekening atau dompet pertama untuk mulai mencatat keuanganmu.",
+                            text = stringResource(R.string.wallet_empty_message),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Button(modifier = Modifier.liquidTouch(CircleShape), onClick = { AddWalletActivity.start(context) }) {
                             Icon(Icons.Default.Add, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Tambah rekening")
+                            Text(stringResource(R.string.wallet_action_new_account))
                         }
                     }
                 }
             } else {
-            // Wallet Horizontal Cards Carousel
             item {
-                Spacer(modifier = Modifier.height(12.dp))
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    items(wallets, key = { it.id }) { wallet ->
-                        WalletCard(
-                            wallet = wallet,
-                            onClick = { AddWalletActivity.startEdit(context, wallet.id) },
-                            onToggleBalanceVisibility = {
-                                WalletStateHolder.toggleBalanceVisibility(context, wallet.id)
-                            }
-                        )
-                    }
-                }
-            }
-
-            // Sleek Bento Quick Actions: Transfer & Akun Baru
-            item {
-                Spacer(modifier = Modifier.height(18.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    WalletActionCard(
-                        icon = Icons.Default.SwapHoriz,
-                        title = stringResource(R.string.wallet_action_transfer),
-                        subtitle = stringResource(R.string.wallet_action_transfer_sub),
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        onClick = {
-                            if (wallets.size >= 2) {
-                                TransferWalletActivity.start(context)
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                    // A transfer needs two accounts, so the button only exists then.
+                    if (wallets.size >= 2) {
+                        WalletActionCard(
+                            icon = Icons.Default.SwapHoriz,
+                            title = stringResource(R.string.wallet_action_transfer),
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            onClick = { TransferWalletActivity.start(context) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     WalletActionCard(
                         icon = Icons.Default.Add,
                         title = stringResource(R.string.wallet_action_new_account),
-                        subtitle = stringResource(R.string.wallet_action_new_account_sub),
                         accentColor = MoneyTrackerTheme.colors.income,
                         onClick = { AddWalletActivity.start(context) },
                         modifier = Modifier.weight(1f)
@@ -394,130 +368,17 @@ fun WalletScreen(
                 }
             }
 
-            // Detail Rincian Akun Section Header
-            item {
-                Spacer(modifier = Modifier.height(22.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.wallet_accounts_list_title),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.wallet_accounts_count_format, wallets.size),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-
-            // List of Wallets synced with Wallet Configuration (showCategoryOnCard, isBalanceHidden)
-            items(wallets, key = { "detail_${it.id}" }) { wallet ->
-                val bankName = wallet.officialBankName(context)
-                val customLabel = wallet.customLabelOrNull(context)
-                val mainTitle = customLabel ?: bankName
-                val walletType = wallet.customType ?: stringResource(wallet.typeRes)
-                val logoKey = wallet.providerKey
-
-                Surface(
+            items(wallets, key = { it.id }) { wallet ->
+                WalletCard(
+                    wallet = wallet,
                     onClick = { AddWalletActivity.startEdit(context, wallet.id) },
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
-                    ),
+                    onToggleBalanceVisibility = {
+                        WalletStateHolder.toggleBalanceVisibility(context, wallet.id)
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 5.dp).liquidTouch(RoundedCornerShape(18.dp))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        FinLogoCircleBadge(
-                            idOrName = logoKey,
-                            size = 44.dp,
-                            borderWidth = 1.dp,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
-                        )
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        // Left-Center: Default large title = Bank Name; if custom name exists -> Top = Custom Name, Bottom = Bank Name
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text(
-                                text = mainTitle,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.5.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-
-                            if (customLabel != null) {
-                                Text(
-                                    text = bankName,
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(10.dp))
-
-                        // Right: Top = Balance, Bottom = Category (replacing account number)
-                        Column(
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text(
-                                text = if (wallet.isBalanceHidden) {
-                                    "Rp ••••••••"
-                                } else {
-                                    CurrencyFormatter.formatRupiah(wallet.balance)
-                                },
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.5.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-
-                            if (wallet.showCategoryOnCard && walletType.isNotBlank()) {
-                                Text(
-                                    text = walletType,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
+                        .padding(horizontal = 20.dp, vertical = 6.dp)
+                )
             }
             }
         }
@@ -679,13 +540,11 @@ fun WalletCard(
 /**
  * Refined, proportional Bento Action Card for Transfer & Akun Baru:
  * - Soft translucent squircle icon matching the rest of the app (no harsh solid blue circle)
- * - Left-aligned Title + Subtitle + subtle chevron arrow so there is zero dead space
  */
 @Composable
 fun WalletActionCard(
     icon: ImageVector,
     title: String,
-    subtitle: String,
     accentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -712,7 +571,7 @@ fun WalletActionCard(
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = title,
+                    contentDescription = null,
                     tint = accentColor,
                     modifier = Modifier.size(19.dp)
                 )
@@ -720,37 +579,15 @@ fun WalletActionCard(
 
             Spacer(modifier = Modifier.width(10.dp))
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.5.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 11.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                modifier = Modifier.size(16.dp)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.5.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

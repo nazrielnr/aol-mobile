@@ -58,13 +58,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -120,6 +118,7 @@ import com.aol.moneytracker.domain.model.TransactionType
 import com.aol.moneytracker.presentation.components.AppDropdownMenu
 import com.aol.moneytracker.presentation.components.EmptyStateView
 import com.aol.moneytracker.presentation.components.FilterDropdownMenu
+import com.aol.moneytracker.presentation.components.DayNetAmount
 import com.aol.moneytracker.presentation.components.GlobalTopBar
 import com.aol.moneytracker.presentation.components.ModernTransactionCard
 import com.aol.moneytracker.presentation.components.TransactionDetailBottomSheet
@@ -536,70 +535,6 @@ fun HomeScreen(
                         )
                     }
 
-                    // Insight Banner
-                    item(key = "insight_banner") {
-                        Surface(
-                            onClick = onNavigateToReports,
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 6.dp).height(42.dp).liquidTouch(RoundedCornerShape(20.dp))
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = MoneyTrackerTheme.colors.insightAccent,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.home_insight_ready),
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 13.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.action_view),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 12.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
                     // Transactions Sticky Header
                     stickyHeader(key = "header_transactions") {
                         Box(
@@ -694,15 +629,7 @@ fun HomeScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
 
-                                        val formattedDayTotal = CurrencyFormatter.formatRupiah(if (dayTotal < 0) -dayTotal else dayTotal)
-                                        Text(
-                                            text = stringResource(R.string.home_daily_total_format, formattedDayTotal),
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
+                                        DayNetAmount(dayTotal)
                                     }
                                 }
                             }
@@ -847,12 +774,6 @@ fun BentoSummaryCards(
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                        modifier = Modifier.size(11.dp)
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -917,12 +838,6 @@ fun BentoSummaryCards(
                             fontWeight = FontWeight.Medium
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                        modifier = Modifier.size(11.dp)
                     )
                 }
 

@@ -268,7 +268,7 @@ fun TransferWalletScreen(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.SwapVert,
-                                    contentDescription = "Tukar rekening sumber dan tujuan",
+                                    contentDescription = stringResource(R.string.cd_swap_accounts),
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -350,7 +350,7 @@ fun TransferWalletScreen(
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = "Saldo $fromName kurang ${CurrencyFormatter.formatRupiah(shortage)}",
+                                    text = stringResource(R.string.error_insufficient_balance, fromName, CurrencyFormatter.formatRupiah(shortage)),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.SemiBold
                                     ),
@@ -418,7 +418,7 @@ fun TransferWalletScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
-                                        text = "Semua",
+                                        text = stringResource(R.string.filter_all_amount),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.5.sp
@@ -444,7 +444,7 @@ fun TransferWalletScreen(
                     ) {
                         TransferRowHeader(
                             icon = Icons.Outlined.Description,
-                            title = "Catatan (Opsional)"
+                            title = stringResource(R.string.wallet_note_optional)
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -454,7 +454,7 @@ fun TransferWalletScreen(
                             onValueChange = { transferNote = it },
                             placeholder = {
                                 Text(
-                                    text = "Contoh: Top up GoPay, Tabungan bulanan...",
+                                    text = stringResource(R.string.transfer_note_hint),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                                 )
                             },
@@ -478,7 +478,7 @@ fun TransferWalletScreen(
     // Bottom Modal Selector for Source Wallet
     if (isSelectingSource) {
         WalletPickerBottomSheet(
-            title = "Pilih Rekening Sumber",
+            title = stringResource(R.string.pick_account_from),
             wallets = wallets,
             selectedWalletId = fromWallet.id,
             onSelectWallet = { picked ->
@@ -494,7 +494,7 @@ fun TransferWalletScreen(
     // Bottom Modal Selector for Destination Wallet
     if (isSelectingDestination) {
         WalletPickerBottomSheet(
-            title = "Pilih Rekening Tujuan",
+            title = stringResource(R.string.pick_account_to),
             wallets = wallets,
             selectedWalletId = toWallet.id,
             onSelectWallet = { picked ->

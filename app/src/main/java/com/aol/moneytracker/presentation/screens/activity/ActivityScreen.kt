@@ -7,6 +7,7 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.CompositionLocalProvider
+import com.aol.moneytracker.presentation.components.DayNetAmount
 import com.aol.moneytracker.presentation.components.LocalGlassBackdrop
 import com.aol.moneytracker.presentation.components.rememberGlassBackdrop
 import com.aol.moneytracker.presentation.components.glassBackdrop
@@ -552,7 +553,7 @@ fun ActivityScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
 
-                                dayGroup?.let { DailyTotals(it.totalIncome, it.totalExpense) }
+                                dayGroup?.let { DayNetAmount(it.totalIncome - it.totalExpense) }
                             }
                         }
                     }
@@ -599,7 +600,7 @@ fun ActivityScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
 
-                                    DailyTotals(group.totalIncome, group.totalExpense)
+                                    DayNetAmount(group.totalIncome - group.totalExpense)
                                 }
                             }
                         }
@@ -691,25 +692,6 @@ fun ActivityScreen(
                     Text(stringResource(R.string.action_cancel))
                 }
             }
-        )
-    }
-}
-
-@Composable
-private fun DailyTotals(totalIncome: Long, totalExpense: Long) {
-    Column(
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Text(
-            text = "${stringResource(R.string.type_income)} ${CurrencyFormatter.formatRupiah(totalIncome)}",
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.sp),
-            color = MoneyTrackerTheme.colors.income
-        )
-        Text(
-            text = "${stringResource(R.string.type_expense)} ${CurrencyFormatter.formatRupiah(totalExpense)}",
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.sp),
-            color = MaterialTheme.colorScheme.error
         )
     }
 }
@@ -897,7 +879,7 @@ fun ActivityTopBar(
                                         .size(38.dp)
                                         .liquidTouch(
                                             CircleShape,
-                                            glass = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.35f)
+                                            glass = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f)
                                         )
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
