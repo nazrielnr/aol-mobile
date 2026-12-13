@@ -90,7 +90,7 @@ import com.aol.moneytracker.R
 import com.aol.moneytracker.presentation.components.GlassBackdrop
 import com.aol.moneytracker.presentation.components.GlassGlow
 import com.aol.moneytracker.presentation.components.GlassShape
-import com.aol.moneytracker.presentation.components.LiquidGlassRenderer
+import com.aol.moneytracker.presentation.components.rememberLiquidGlassRenderer
 import com.aol.moneytracker.presentation.components.MaxGlassShapes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -173,7 +173,7 @@ fun FloatingBottomBar(
     val colors = MaterialTheme.colorScheme
     val isDark = colors.background.luminance() < 0.5f
 
-    val renderer = remember { LiquidGlassRenderer() }
+    val renderer = rememberLiquidGlassRenderer()
     val outlined = destinations.map { rememberVectorPainter(it.unselectedIcon) }
     val filled = destinations.map { rememberVectorPainter(it.selectedIcon) }
     val glassLayer = rememberGraphicsLayer()
@@ -243,7 +243,7 @@ fun FloatingBottomBar(
     }
     val itemBounds = remember { mutableStateMapOf<Int, Rect>() }
 
-    val pillTint = colors.surfaceContainerHigh.copy(alpha = if (isDark) 0.30f else 0.22f)
+    val pillTint = colors.surfaceContainerHigh.copy(alpha = if (isDark) 0.30f else 0.55f)
     val menuTint = colors.surfaceContainerHigh.copy(alpha = if (isDark) 0.62f else 0.56f)
     // The held arc has no items of its own here, so it opens the button on its own clock.
     val heldOpen by animateFloatAsState(

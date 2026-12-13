@@ -204,7 +204,7 @@ fun Modifier.liquidTouch(
 @Composable
 private fun Modifier.liquidBody(shape: Shape, tint: Color, state: LiquidTouchState): Modifier {
     val backdrop = LocalGlassBackdrop.current
-    val renderer = remember { LiquidGlassRenderer() }
+    val renderer = rememberLiquidGlassRenderer()
     val layer = rememberGraphicsLayer()
     var origin by remember { mutableStateOf(Offset.Zero) }
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -292,7 +292,7 @@ fun LiquidGlassGroup(modifier: Modifier = Modifier, content: @Composable () -> U
         return
     }
     val group = remember { GlassGroup() }
-    val renderer = remember { LiquidGlassRenderer() }
+    val renderer = rememberLiquidGlassRenderer()
     val layer = rememberGraphicsLayer()
     var origin by remember { mutableStateOf(Offset.Zero) }
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f

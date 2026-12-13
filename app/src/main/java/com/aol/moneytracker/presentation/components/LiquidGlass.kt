@@ -6,6 +6,8 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,12 +67,20 @@ const val MaxGlassShapes = 6
 val GlassBlur = 3.dp
 val GlassMenuBlur = 4.dp
 
+@Composable
+fun rememberLiquidGlassRenderer(): LiquidGlassRenderer {
+    val light = MaterialTheme.colorScheme.background.luminance() >= 0.5f
+    return remember(light) { LiquidGlassRenderer(light) }
+}
+
 /**
  * Liquid Glass material: a clear body whose thick rim bends what lies beneath, a specular edge and a soft shadow, computed from the
  * smooth union of up to [MaxGlassShapes] rounded rectangles so they merge and split like liquid.
+ * On a light theme a white edge would vanish into the white around it, so there the body is
+ * milkier, bends less and is drawn round with a fine slate line.
  * Needs Android 13; older versions get a plain translucent fill.
  */
-class LiquidGlassRenderer {
+class LiquidGlassRenderer(private val light: Boolean = false) {
     private val shader: Any? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) RuntimeShader(LIQUID_GLASS_AGSL) else null
 
@@ -135,12 +145,13 @@ class LiquidGlassRenderer {
         runtime.setFloatUniform("uSize", size.width, size.height)
         runtime.setFloatUniform("uDensity", density)
         // A canvas no larger than its body has no room for a shadow: it would show as a box.
-        runtime.setFloatUniform("uShadow", if (shadow) 0.11f else 0f)
+        runtime.setFloatUniform("uShadow", if (!shadow) 0f else if (light) 0.07f else 0.11f)
         // The curved rim is as deep as the body allows; its bend is what reads as glass.
         val thickest = shapes.maxOfOrNull { it.rect.minDimension } ?: 0f
         val bevel = minOf(22.dp.toPx(), thickest * 0.36f).coerceAtLeast(1f)
         runtime.setFloatUniform("uBevel", bevel)
-        runtime.setFloatUniform("uBend", bevel * 1.7f)
+        runtime.setFloatUniform("uBend", bevel * if (light) 0.9f else 1.7f)
+        runtime.setFloatUniform("uLight", if (light) 1f else 0f)
         runtime.setFloatUniform("uMerge", maxOf(mergeDistance, 1f))
         runtime.setFloatUniform("uFirstMerge", maxOf(firstMergeDistance, 1f))
         runtime.setFloatUniform("uRect", rects)
@@ -186,6 +197,7 @@ uniform float uFirstMerge;
 uniform float uShadow;
 uniform float uBevel;
 uniform float uBend;
+uniform float uLight;
 uniform float4 uRect[6];
 uniform float uRadius[6];
 uniform float4 uTint[6];
@@ -258,13 +270,17 @@ half4 main(float2 xy) {
     // Refraction: the rim is a quarter circle in section, so the bend rises steeply towards the
     // very edge and drags whatever passes underneath along with it, like a bead of water.
     float2 bend = -n * (1.0 - sqrt(max(1.0 - edge * edge, 0.0))) * uBend;
+    float split = mix(0.10, 0.03, uLight);
     float3 color = float3(
-        sampleAt(xy + bend * 1.10).r,
+        sampleAt(xy + bend * (1.0 + split)).r,
         sampleAt(xy + bend).g,
-        sampleAt(xy + bend * 0.90).b);
+        sampleAt(xy + bend * (1.0 - split)).b);
 
     float luma = dot(color, float3(0.2126, 0.7152, 0.0722));
     color = mix(float3(luma), color, 1.35);
+
+    // Milk over what lies beneath, or dark text shows through and muddies the glass.
+    color = mix(color, float3(1.0), 0.55 * uLight);
 
     float4 tint = tintAt(xy);
     color = mix(color, tint.rgb, tint.a);
@@ -287,6 +303,9 @@ half4 main(float2 xy) {
 
     // A hairline of shade keeps the glass edge readable over white content.
     color *= 1.0 - 0.09 * (1.0 - smoothstep(0.0, 1.2 * uDensity, -d)) * (1.0 - light);
+
+    float line = 1.0 - smoothstep(0.8 * uDensity, 1.6 * uDensity, -d);
+    color = mix(color, float3(0.39, 0.45, 0.55), 0.42 * uLight * line);
 
     float cover = 1.0 - smoothstep(-1.0, 1.0, d);
     return half4(half3(clamp(color, 0.0, 1.0) * cover), cover + shadow * (1.0 - cover));

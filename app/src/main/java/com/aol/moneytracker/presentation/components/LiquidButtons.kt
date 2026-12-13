@@ -68,7 +68,7 @@ fun LiquidButtonRow(
     buttonHeight: Dp = 48.dp,
     gap: Dp = 12.dp
 ) {
-    val renderer = remember { LiquidGlassRenderer() }
+    val renderer = rememberLiquidGlassRenderer()
     // Over content that was captured the buttons are clear glass; otherwise the surface is flat.
     val captured = LocalGlassBackdrop.current
     val flat = rememberGlassBackdrop()

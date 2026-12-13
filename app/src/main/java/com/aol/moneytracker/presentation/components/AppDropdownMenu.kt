@@ -459,7 +459,7 @@ fun AppDropdownContainer(
                 }
 
                 var popupOrigin by remember { mutableStateOf(Offset.Zero) }
-                val renderer = remember { LiquidGlassRenderer() }
+                val renderer = rememberLiquidGlassRenderer()
                 val glassLayer = rememberGraphicsLayer()
                 val rim = Color.White.copy(alpha = if (isDark) 0.22f else 0.5f)
 
