@@ -1,6 +1,6 @@
 package com.aol.moneytracker.presentation.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,9 +60,11 @@ fun GlobalTopBar(
 ) {
     var isProfileMenuOpen by remember { mutableStateOf(false) }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = Color.Transparent
+    // Not a Surface, which would clip a tugged button. It still keeps touches off what lies under.
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {}
     ) {
         Box(
             modifier = Modifier
@@ -81,18 +83,29 @@ fun GlobalTopBar(
                 dropdownName = "ProfileDropdown",
                 menuAlignment = Alignment.TopStart,
                 menuWidth = 248.dp,
-                popupOffsetY = 44.dp,
                 modifier = Modifier.align(Alignment.CenterStart),
+                face = {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                },
                 trigger = { onToggle ->
                     Surface(
                         onClick = onToggle,
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        ),
-                        modifier = Modifier.size(38.dp)
+                        color = Color.Transparent,
+                        border = null,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .liquidTouch(
+                                CircleShape,
+                                glass = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.35f)
+                            )
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -204,6 +217,7 @@ fun GlobalTopBar(
                     selectedItem = selectedMonth,
                     onItemSelected = onMonthSelected,
                     dropdownName = "HomeMonthDropdown",
+                    glassTrigger = true,
                     triggerShape = CircleShape,
                     triggerHeight = 38.dp,
                     triggerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -217,11 +231,15 @@ fun GlobalTopBar(
             Surface(
                 onClick = onNotificationClick,
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                color = Color.Transparent,
+                border = null,
                 modifier = Modifier
-                    .size(38.dp)
                     .align(Alignment.CenterEnd)
+                    .size(38.dp)
+                    .liquidTouch(
+                        CircleShape,
+                        glass = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.35f)
+                    )
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Box(

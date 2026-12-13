@@ -1,5 +1,8 @@
 package com.aol.moneytracker.presentation.navigation
 
+import com.aol.moneytracker.presentation.components.LocalMenuBackdrop
+import com.aol.moneytracker.presentation.components.LocalGlassBackdrop
+import androidx.compose.runtime.CompositionLocalProvider
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -89,7 +92,8 @@ import com.aol.moneytracker.SettingsActivity
 import com.aol.moneytracker.domain.model.Category
 import com.aol.moneytracker.domain.model.Transaction
 import com.aol.moneytracker.domain.model.TransactionType
-import com.aol.moneytracker.presentation.components.BottomFadeScrim
+import com.aol.moneytracker.presentation.components.glassBackdrop
+import com.aol.moneytracker.presentation.components.rememberGlassBackdrop
 import com.aol.moneytracker.presentation.components.VoiceAssistantPopupOverlay
 import com.aol.moneytracker.presentation.screens.activity.ActivityScreen
 import com.aol.moneytracker.presentation.screens.add.AddTransactionBottomSheet
@@ -145,6 +149,7 @@ fun MainScaffold(
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val snackbarHostState = remember { SnackbarHostState() }
+    val backdrop = rememberGlassBackdrop()
     val coroutineScope = rememberCoroutineScope()
 
     val currentLanguage by LanguageManager.currentLanguage.collectAsState()
@@ -211,89 +216,88 @@ fun MainScaffold(
         ) {
             // 1. Horizontal Swipeable Pager with all 4 pages pre-composed (0ms tab switch lag)
             val pageDividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-                beyondViewportPageCount = 3,
-                key = { page -> page }
-            ) { page ->
-                Box(
+            CompositionLocalProvider(LocalGlassBackdrop provides backdrop, LocalMenuBackdrop provides backdrop) {
+                HorizontalPager(
+                    state = pagerState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .drawWithContent {
-                            drawContent()
-                            val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                            val strokeWidthPx = 0.5.dp.toPx()
-                            // Single hairline divider drawn once per seam (on the right edge of pages 0..2 when mid-transition)
-                            if (page < 3 && pageOffset > 0.0005f && pageOffset < 0.9995f) {
-                                drawLine(
-                                    color = pageDividerColor,
-                                    start = Offset(size.width - strokeWidthPx / 2f, 0f),
-                                    end = Offset(size.width - strokeWidthPx / 2f, size.height),
-                                    strokeWidth = strokeWidthPx
+                        .glassBackdrop(backdrop, MaterialTheme.colorScheme.background),
+                    beyondViewportPageCount = 3,
+                    key = { page -> page }
+                ) { page ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawWithContent {
+                                drawContent()
+                                val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                val strokeWidthPx = 0.5.dp.toPx()
+                                // Single hairline divider drawn once per seam (on the right edge of pages 0..2 when mid-transition)
+                                if (page < 3 && pageOffset > 0.0005f && pageOffset < 0.9995f) {
+                                    drawLine(
+                                        color = pageDividerColor,
+                                        start = Offset(size.width - strokeWidthPx / 2f, 0f),
+                                        end = Offset(size.width - strokeWidthPx / 2f, size.height),
+                                        strokeWidth = strokeWidthPx
+                                    )
+                                }
+                            }
+                    ) {
+                        when (page) {
+                            0 -> {
+                                HomeScreen(
+                                    viewModel = homeViewModel,
+                                    onAddTransactionClick = {
+                                        isHoldArcOpen = false
+                                        isTapMenuOpen = true
+                                    },
+                                    selectedMonth = selectedMonth,
+                                    months = months,
+                                    onMonthSelected = onMonthSelected,
+                                    onSettingsClick = {
+                                        SettingsActivity.start(context)
+                                    },
+                                    onNotificationClick = {
+                                        com.aol.moneytracker.NotificationActivity.start(context)
+                                    },
+                                    onNavigateToReports = {
+                                        coroutineScope.launch {
+                                            pagerState.animateScrollToPage(3)
+                                        }
+                                    }
                                 )
                             }
-                        }
-                ) {
-                    when (page) {
-                        0 -> {
-                            HomeScreen(
-                                viewModel = homeViewModel,
-                                onAddTransactionClick = {
-                                    isHoldArcOpen = false
-                                    isTapMenuOpen = true
-                                },
-                                selectedMonth = selectedMonth,
-                                months = months,
-                                onMonthSelected = onMonthSelected,
-                                onSettingsClick = {
-                                    SettingsActivity.start(context)
-                                },
-                                onNotificationClick = {
-                                    com.aol.moneytracker.NotificationActivity.start(context)
-                                },
-                                onNavigateToReports = {
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(3)
-                                    }
-                                }
-                            )
-                        }
-                        1 -> {
-                            WalletScreen(
-                                selectedMonth = selectedMonth
-                            )
-                        }
-                        2 -> {
-                            ActivityScreen(
-                                viewModel = homeViewModel,
-                                selectedMonth = selectedMonth,
-                                months = months,
-                                onMonthSelected = onMonthSelected
-                            )
-                        }
-                        3 -> {
-                            StatsScreen(
-                                viewModel = statsViewModel,
-                                selectedMonth = selectedMonth,
-                                months = months,
-                                onMonthSelected = onMonthSelected
-                            )
+                            1 -> {
+                                WalletScreen(
+                                    selectedMonth = selectedMonth
+                                )
+                            }
+                            2 -> {
+                                ActivityScreen(
+                                    viewModel = homeViewModel,
+                                    selectedMonth = selectedMonth,
+                                    months = months,
+                                    onMonthSelected = onMonthSelected
+                                )
+                            }
+                            3 -> {
+                                StatsScreen(
+                                    viewModel = statsViewModel,
+                                    selectedMonth = selectedMonth,
+                                    months = months,
+                                    onMonthSelected = onMonthSelected
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // 2. Bottom Fade Scrim
-            BottomFadeScrim(
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
-
             // 4. Floating Backdrop Scrim (When either Speed Dial mode is open)
             AnimatedVisibility(
                 visible = isAnySpeedDialOpen,
-                enter = fadeIn(tween(150)),
-                exit = fadeOut(tween(150)),
+                enter = fadeIn(tween(320)),
+                exit = fadeOut(tween(240)),
                 modifier = Modifier.zIndex(15f)
             ) {
                 Box(
@@ -311,61 +315,8 @@ fun MainScaffold(
                 )
             }
 
-            // 5A. MODE 1 (Normal Tap): Vertical Stacked Pill Popup (Lead Icon + Text)
-            AnimatedVisibility(
-                visible = isTapMenuOpen && !isHoldArcOpen,
-                enter = fadeIn(tween(180)) + slideInVertically(tween(200)) { it / 2 },
-                exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it / 2 },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 121.dp)
-                    .zIndex(20f)
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    // Option 1: 🎙️ Catat Suara
-                    SpeedDialActionItem(
-                        label = stringResource(R.string.speed_dial_voice),
-                        icon = Icons.Default.Mic,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                        onClick = {
-                            isTapMenuOpen = false
-                            triggerOption(0)
-                        }
-                    )
-
-                    // Option 2: 📸 Foto Struk
-                    SpeedDialActionItem(
-                        label = stringResource(R.string.speed_dial_camera),
-                        icon = Icons.Outlined.PhotoCamera,
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.secondary,
-                        onClick = {
-                            isTapMenuOpen = false
-                            triggerOption(1)
-                        }
-                    )
-
-                    // Option 3: ✍️ Input Manual
-                    SpeedDialActionItem(
-                        label = stringResource(R.string.speed_dial_manual),
-                        icon = Icons.Outlined.EditNote,
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.tertiary,
-                        onClick = {
-                            isTapMenuOpen = false
-                            triggerOption(2)
-                        }
-                    )
-                }
-            }
-
             // 5B. MODE 2 (Long-Press & Drag): Curved Horizontal Radial Arc (Lead Icon ONLY, No Text)
-            // Left (-76dp, -66dp) = Manual (2) | Center Peak (0dp, -96dp) = Camera (1) | Right (+76dp, -66dp) = Voice (0)
+            // Quarter circle around the button: Manual (2) at its side, Camera (1) diagonal, Voice (0) above
             AnimatedVisibility(
                 visible = isHoldArcOpen,
                 enter = fadeIn(tween(140)) + scaleIn(
@@ -377,10 +328,10 @@ fun MainScaffold(
                 ),
                 exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.55f, animationSpec = tween(120)),
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
-                    .padding(bottom = 49.dp)
-                    .zIndex(22f)
+                    .padding(end = liquidBarEndInset() - 2.dp, bottom = 14.dp)
+                    .zIndex(26f)
             ) {
                 Box(
                     contentAlignment = Alignment.BottomCenter
@@ -394,8 +345,8 @@ fun MainScaffold(
                         activeContainerColor = MaterialTheme.colorScheme.tertiary,
                         activeContentColor = MaterialTheme.colorScheme.onTertiary,
                         isHovered = hoveredOptionIndex == 2,
-                        offsetX = (-76).dp,
-                        offsetY = (-66).dp,
+                        offsetX = (-104).dp,
+                        offsetY = 0.dp,
                         onClick = {
                             triggerHapticPulse(context, view, isConfirm = true)
                             isHoldArcOpen = false
@@ -413,8 +364,8 @@ fun MainScaffold(
                         activeContainerColor = MaterialTheme.colorScheme.secondary,
                         activeContentColor = MaterialTheme.colorScheme.onSecondary,
                         isHovered = hoveredOptionIndex == 1,
-                        offsetX = 0.dp,
-                        offsetY = (-96).dp,
+                        offsetX = (-74).dp,
+                        offsetY = (-74).dp,
                         onClick = {
                             triggerHapticPulse(context, view, isConfirm = true)
                             isHoldArcOpen = false
@@ -432,8 +383,8 @@ fun MainScaffold(
                         activeContainerColor = MaterialTheme.colorScheme.primary,
                         activeContentColor = MaterialTheme.colorScheme.onPrimary,
                         isHovered = hoveredOptionIndex == 0,
-                        offsetX = 76.dp,
-                        offsetY = (-66).dp,
+                        offsetX = 0.dp,
+                        offsetY = (-104).dp,
                         onClick = {
                             triggerHapticPulse(context, view, isConfirm = true)
                             isHoldArcOpen = false
@@ -447,6 +398,40 @@ fun MainScaffold(
             // 6. Floating Rounded Navigation Bar with Dual-Mode (+) Button (Tap vs Hold & Drag)
             FloatingBottomBar(
                 pagerState = pagerState,
+                backdrop = backdrop,
+                isMenuOpen = isTapMenuOpen && !isHoldArcOpen,
+                menuItems = listOf(
+                    FabMenuItem(
+                        label = stringResource(R.string.speed_dial_voice),
+                        icon = Icons.Default.Mic,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        onClick = {
+                            isTapMenuOpen = false
+                            triggerOption(0)
+                        }
+                    ),
+                    FabMenuItem(
+                        label = stringResource(R.string.speed_dial_camera),
+                        icon = Icons.Outlined.PhotoCamera,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.secondary,
+                        onClick = {
+                            isTapMenuOpen = false
+                            triggerOption(1)
+                        }
+                    ),
+                    FabMenuItem(
+                        label = stringResource(R.string.speed_dial_manual),
+                        icon = Icons.Outlined.EditNote,
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.tertiary,
+                        onClick = {
+                            isTapMenuOpen = false
+                            triggerOption(2)
+                        }
+                    )
+                ),
                 onAddClick = {
                     if (isAnySpeedDialOpen) {
                         isTapMenuOpen = false
@@ -474,13 +459,13 @@ fun MainScaffold(
                     val newHover = if (distFromButtonCenter < minActivationPx || pointerOffsetFromButtonCenter.y > maxBottomPx) {
                         null
                     } else {
-                        // Left = Manual (2), Center-Top = Camera (1), Right = Voice (0)
+                        // Side = Manual (2), Diagonal = Camera (1), Above = Voice (0)
                         val targets = listOf(
-                            2 to Offset(with(density) { (-76).dp.toPx() }, with(density) { (-66).dp.toPx() }),
-                            1 to Offset(0f, with(density) { (-96).dp.toPx() }),
-                            0 to Offset(with(density) { 76.dp.toPx() }, with(density) { (-66).dp.toPx() })
+                            2 to Offset(with(density) { (-104).dp.toPx() }, 0f),
+                            1 to Offset(with(density) { (-74).dp.toPx() }, with(density) { (-74).dp.toPx() }),
+                            0 to Offset(0f, with(density) { (-104).dp.toPx() })
                         )
-                        val maxSnapRadiusPx = with(density) { 84.dp.toPx() }
+                        val maxSnapRadiusPx = with(density) { 64.dp.toPx() }
                         targets
                             .map { (optionIdx, targetOffset) ->
                                 optionIdx to (targetOffset - pointerOffsetFromButtonCenter).getDistance()
@@ -582,53 +567,6 @@ fun MainScaffold(
                 }
             }
         )
-    }
-}
-
-/**
- * Mode 1 (Normal Tap): Centered Speed Dial Action Item Pill (Lead Icon + Text)
- */
-@Composable
-private fun SpeedDialActionItem(
-    label: String,
-    icon: ImageVector,
-    containerColor: Color,
-    contentColor: Color,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 6.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = containerColor,
-                modifier = Modifier.size(34.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = contentColor,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
     }
 }
 

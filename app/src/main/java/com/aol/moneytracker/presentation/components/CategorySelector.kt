@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.components
 
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -43,6 +44,7 @@ fun CategorySelector(
         categories.forEach { cat ->
             val isSelected = cat.id == selectedCategoryId
             FilterChip(
+                modifier = Modifier.height(32.dp).liquidTouch(RoundedCornerShape(12.dp)),
                 selected = isSelected,
                 onClick = { onCategorySelected(cat) },
                 label = { Text(stringResource(cat.nameRes)) },

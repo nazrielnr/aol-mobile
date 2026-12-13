@@ -70,7 +70,7 @@ fun ModernTransactionCard(
         ),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 5.dp)
+            .padding(horizontal = 20.dp, vertical = 5.dp).liquidTouch(RoundedCornerShape(18.dp))
     ) {
         Row(
             modifier = Modifier

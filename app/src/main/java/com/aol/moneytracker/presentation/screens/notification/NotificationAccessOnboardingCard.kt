@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.notification
 
+import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -242,7 +243,7 @@ fun NotificationAccessOnboardingCard(
                             1.dp,
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                         ),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).height(40.dp).liquidTouch(CircleShape)
                     ) {
                         Text(
                             text = stringResource(R.string.notification_access_manage_settings),
@@ -261,7 +262,7 @@ fun NotificationAccessOnboardingCard(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).height(40.dp).liquidTouch(CircleShape)
                     ) {
                         Text(
                             text = stringResource(R.string.notification_access_open_settings),
@@ -276,6 +277,7 @@ fun NotificationAccessOnboardingCard(
 
                 if (capturedCount > 0) {
                     TextButton(
+                        modifier = Modifier.liquidTouch(CircleShape),
                         onClick = onClearCaptured,
                         shape = CircleShape
                     ) {
@@ -316,6 +318,7 @@ private fun ReviewQueueRow(
         ),
         modifier = Modifier
             .fillMaxWidth()
+            .liquidTouch(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
     ) {
         Row(

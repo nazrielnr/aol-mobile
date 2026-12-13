@@ -1,5 +1,16 @@
 package com.aol.moneytracker.presentation.screens.activity
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.CompositionLocalProvider
+import com.aol.moneytracker.presentation.components.LocalGlassBackdrop
+import com.aol.moneytracker.presentation.components.rememberGlassBackdrop
+import com.aol.moneytracker.presentation.components.glassBackdrop
+import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -306,6 +317,8 @@ fun ActivityScreen(
 
     val listState = rememberLazyListState()
 
+    val pageBackdrop = rememberGlassBackdrop()
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -314,7 +327,9 @@ fun ActivityScreen(
         // MAIN SCROLLABLE CONTENT (Scrolls smoothly beneath TopFadeScrim)
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .glassBackdrop(pageBackdrop, MaterialTheme.colorScheme.background),
             contentPadding = PaddingValues(
                 top = statusBarHeight + topBarHeight + 8.dp,
                 bottom = 120.dp
@@ -430,7 +445,7 @@ fun ActivityScreen(
                                         fontSize = 11.sp
                                     ),
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.clickable { selectedDay = null }
+                                    modifier = Modifier.liquidTouch(CircleShape).clickable { selectedDay = null }
                                 )
                             }
                         }
@@ -614,18 +629,20 @@ fun ActivityScreen(
         )
 
         // Sticky TopBar with Expandable Search
-        ActivityTopBar(
-            selectedMonth = selectedMonth,
-            months = months,
-            onMonthSelected = onMonthSelected,
-            searchQuery = searchQuery,
-            onSearchQueryChange = { searchQuery = it },
-            isSearchExpanded = isSearchExpanded,
-            onSearchExpandToggle = { isSearchExpanded = it },
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .zIndex(10f)
-        )
+        CompositionLocalProvider(LocalGlassBackdrop provides pageBackdrop) {
+            ActivityTopBar(
+                selectedMonth = selectedMonth,
+                months = months,
+                onMonthSelected = onMonthSelected,
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
+                isSearchExpanded = isSearchExpanded,
+                onSearchExpandToggle = { isSearchExpanded = it },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .zIndex(10f)
+            )
+        }
     }
 
     // Transaction Detail Modal Bottom Sheet
@@ -660,6 +677,7 @@ fun ActivityScreen(
             },
             confirmButton = {
                 TextButton(
+                    modifier = Modifier.liquidTouch(CircleShape),
                     onClick = {
                         viewModel.deleteTransaction(tx.id)
                         transactionToDelete = null
@@ -669,7 +687,7 @@ fun ActivityScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { transactionToDelete = null }) {
+                TextButton(modifier = Modifier.liquidTouch(CircleShape), onClick = { transactionToDelete = null }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -699,6 +717,7 @@ private fun DailyTotals(totalIncome: Long, totalExpense: Long) {
 /**
  * Sticky TopBar for ActivityScreen with expandable search.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun ActivityTopBar(
     selectedMonth: String,
@@ -719,9 +738,11 @@ fun ActivityTopBar(
         }
     }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = Color.Transparent
+    // Not a Surface, which would clip a tugged button. It still keeps touches off what lies under.
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {}
     ) {
         Box(
             modifier = Modifier
@@ -730,155 +751,175 @@ fun ActivityTopBar(
                 .height(56.dp),
             contentAlignment = Alignment.CenterStart
         ) {
-            AnimatedContent(
-                targetState = isSearchExpanded,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "topbar_search_transition"
-            ) { expanded ->
-                if (expanded) {
-                    // Expanded Search Bar at Top
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            onClick = {
-                                onSearchExpandToggle(false)
-                                onSearchQueryChange("")
-                            },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
-                            modifier = Modifier.size(34.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(R.string.cd_close_search),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(40.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-
-                                Box(
-                                    modifier = Modifier.weight(1f),
-                                    contentAlignment = Alignment.CenterStart
-                                ) {
-                                    if (searchQuery.isEmpty()) {
-                                        Text(
-                                            text = stringResource(R.string.activity_search_placeholder),
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    BasicTextField(
-                                        value = searchQuery,
-                                        onValueChange = onSearchQueryChange,
-                                        singleLine = true,
-                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            fontSize = 13.sp
-                                        ),
-                                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .focusRequester(focusRequester)
-                                    )
-                                }
-
-                                if (searchQuery.isNotEmpty()) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = stringResource(R.string.action_clear),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .clip(CircleShape)
-                                            .clickable { onSearchQueryChange("") }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    // Standard TopBar (Title + Search Button + Month Dropdown)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.activity_title),
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 22.sp,
-                                letterSpacing = (-0.4).sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-
+            SharedTransitionLayout {
+                AnimatedContent(
+                    targetState = isSearchExpanded,
+                    transitionSpec = { fadeIn(tween(170, delayMillis = 45)) togetherWith fadeOut(tween(80)) },
+                    label = "topbar_search_transition"
+                ) { expanded ->
+                    // One piece of glass: the search button stretches into the field and shrinks back.
+                    val searchBody = Modifier.sharedBounds(
+                        sharedContentState = rememberSharedContentState(key = "activity_search"),
+                        animatedVisibilityScope = this,
+                        enter = fadeIn(tween(170, delayMillis = 45)),
+                        exit = fadeOut(tween(80)),
+                        boundsTransform = { _, _ -> spring(dampingRatio = 0.74f, stiffness = 340f) },
+                        resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                        clipInOverlayDuringTransition = OverlayClip(CircleShape)
+                    )
+                    if (expanded) {
+                        // Expanded Search Bar at Top
                         Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // Search Button beside Date
                             Surface(
-                                onClick = { onSearchExpandToggle(true) },
+                                onClick = {
+                                    onSearchExpandToggle(false)
+                                    onSearchQueryChange("")
+                                },
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                                modifier = Modifier.size(38.dp)
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+                                modifier = Modifier.size(34.dp).liquidTouch(CircleShape)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.Search,
-                                        contentDescription = stringResource(R.string.cd_search_transactions),
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(R.string.cd_close_search),
                                         tint = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
 
-                            // Month Dropdown Menu
-                            if (months.isNotEmpty()) {
-                                AppDropdownMenu(
-                                    items = months,
-                                    selectedItem = selectedMonth,
-                                    onItemSelected = onMonthSelected,
-                                    dropdownName = "ActivityMonthDropdown"
-                                )
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .then(searchBody)
+                                    .height(40.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+
+                                    Box(
+                                        modifier = Modifier.weight(1f),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        if (searchQuery.isEmpty()) {
+                                            Text(
+                                                text = stringResource(R.string.activity_search_placeholder),
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        BasicTextField(
+                                            value = searchQuery,
+                                            onValueChange = onSearchQueryChange,
+                                            singleLine = true,
+                                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                fontSize = 13.sp
+                                            ),
+                                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .focusRequester(focusRequester)
+                                        )
+                                    }
+
+                                    if (searchQuery.isNotEmpty()) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = stringResource(R.string.action_clear),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .liquidTouch(CircleShape)
+                                                .clip(CircleShape)
+                                                .clickable { onSearchQueryChange("") }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // Standard TopBar (Title + Search Button + Month Dropdown)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.activity_title),
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 22.sp,
+                                    letterSpacing = (-0.4).sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                // Search Button beside Date
+                                Surface(
+                                    onClick = { onSearchExpandToggle(true) },
+                                    shape = CircleShape,
+                                    color = Color.Transparent,
+                                    border = null,
+                                    modifier = searchBody
+                                        .size(38.dp)
+                                        .liquidTouch(
+                                            CircleShape,
+                                            glass = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.35f)
+                                        )
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.Search,
+                                            contentDescription = stringResource(R.string.cd_search_transactions),
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+
+                                // Month Dropdown Menu
+                                if (months.isNotEmpty()) {
+                                    AppDropdownMenu(
+                                        items = months,
+                                        selectedItem = selectedMonth,
+                                        onItemSelected = onMonthSelected,
+                                        dropdownName = "ActivityMonthDropdown",
+                                        glassTrigger = true
+                                    )
+                                }
                             }
                         }
                     }
@@ -914,6 +955,7 @@ private fun RealCalendarCell(
     Box(
         modifier = Modifier
             .size(36.dp)
+            .liquidTouch(CircleShape)
             .clip(CircleShape)
             .background(cellBg)
             .clickable(onClick = onClick)
@@ -991,7 +1033,7 @@ private fun ActivitySummaryCard(
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
             }
         ),
-        modifier = modifier
+        modifier = modifier.liquidTouch(RoundedCornerShape(18.dp))
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)

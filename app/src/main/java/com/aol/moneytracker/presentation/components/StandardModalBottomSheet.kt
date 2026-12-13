@@ -1,5 +1,7 @@
 package com.aol.moneytracker.presentation.components
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
@@ -287,7 +289,7 @@ fun ModalTopBarButton(
         border = BorderStroke(0.7.dp, borderColor),
         shadowElevation = 0.dp,
         tonalElevation = 0.dp,
-        modifier = modifier.size(36.dp)
+        modifier = modifier.size(36.dp).liquidTouch(CircleShape)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -432,24 +434,28 @@ fun StandardModalBottomSheet(
                 StandardModalSheetDefaults.ContentPadding
             }
 
-            if (scrollable) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .blockBottomSheetBodyDrag()
-                        .verticalScroll(scrollState)
-                        .padding(effectiveContentPadding),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    StandardModalSheetScope(state).content()
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .blockBottomSheetBodyDrag()
-                ) {
-                    StandardModalSheetScope(state).content()
+            val backdrop = rememberGlassBackdrop()
+            // What scrolls here is what the header and footer buttons see through their glass.
+            Box(modifier = Modifier.glassBackdrop(backdrop, containerColor)) {
+                if (scrollable) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .blockBottomSheetBodyDrag()
+                            .verticalScroll(scrollState)
+                            .padding(effectiveContentPadding),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        StandardModalSheetScope(state).content()
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .blockBottomSheetBodyDrag()
+                    ) {
+                        StandardModalSheetScope(state).content()
+                    }
                 }
             }
 
@@ -520,7 +526,9 @@ fun StandardModalBottomSheet(
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 24.dp, vertical = 16.dp)
                 ) {
-                    StandardModalSheetScope(state).footer()
+                    CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+                        LiquidGlassGroup { StandardModalSheetScope(state).footer() }
+                    }
                 }
             } else {
                 Box(
@@ -553,7 +561,7 @@ fun FinInstitutionSelectorTrigger(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
         ),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth().liquidTouch(RoundedCornerShape(16.dp))
     ) {
         Row(
             modifier = Modifier
@@ -686,7 +694,7 @@ fun FinInstitutionSelectorSheet(
                         leadingIcon = { Icon(Icons.Default.Search, null) },
                         trailingIcon = {
                             if (query.isNotBlank()) {
-                                IconButton(onClick = { query = "" }) {
+                                IconButton(modifier = Modifier.liquidTouch(CircleShape), onClick = { query = "" }) {
                                     Icon(Icons.Default.Close, contentDescription = null)
                                 }
                             }
@@ -746,6 +754,7 @@ fun FinInstitutionSelectorSheet(
                             filtered.forEachIndexed { index, inst ->
                                 val isActive = inst.id == selectedInstitutionId
                                 Surface(
+                                    modifier = Modifier.liquidTouch(RectangleShape, pull = false),
                                     onClick = { closeWithSelection(inst) },
                                     color = if (isActive) {
                                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)

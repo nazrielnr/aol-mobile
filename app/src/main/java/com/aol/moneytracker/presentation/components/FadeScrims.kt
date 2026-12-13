@@ -1,8 +1,8 @@
 package com.aol.moneytracker.presentation.components
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -196,6 +196,8 @@ fun UniversalSubScreenScaffold(
         navigationBarHeight + 48.dp
     }
 
+    val backdrop = rememberGlassBackdrop()
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -210,6 +212,7 @@ fun UniversalSubScreenScaffold(
                     top = containerTopPadding,
                     bottom = containerBottomPadding
                 )
+                .glassBackdrop(backdrop, MaterialTheme.colorScheme.background)
         ) {
             content(
                 PaddingValues(
@@ -238,7 +241,9 @@ fun UniversalSubScreenScaffold(
                 )
             },
             navigationIcon = {
-                UniversalBackButton(onClick = onBackClick)
+                CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+                    UniversalBackButton(onClick = onBackClick)
+                }
             },
             actions = actions,
             colors = TopAppBarDefaults.topAppBarColors(
@@ -260,7 +265,11 @@ fun UniversalSubScreenScaffold(
                     .align(Alignment.BottomCenter),
                 height = effectiveBottomInset + 88.dp
             )
-            bottomBar(effectiveBottomInset)
+            CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+                LiquidGlassGroup(Modifier.align(Alignment.BottomCenter)) {
+                    bottomBar(effectiveBottomInset)
+                }
+            }
         }
     }
 }
@@ -273,12 +282,14 @@ fun UniversalBackButton(
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f),
-        border = BorderStroke(
-            width = 0.8.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-        ),
-        modifier = modifier.size(38.dp)
+        color = Color.Transparent,
+        border = null,
+        modifier = modifier
+            .size(38.dp)
+            .liquidTouch(
+                CircleShape,
+                glass = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f)
+            )
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(

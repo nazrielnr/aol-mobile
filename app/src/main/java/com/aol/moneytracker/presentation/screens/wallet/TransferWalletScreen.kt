@@ -1,5 +1,7 @@
 package com.aol.moneytracker.presentation.screens.wallet
 
+import androidx.compose.ui.graphics.RectangleShape
+import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -120,16 +122,16 @@ fun TransferWalletScreen(
                     onClick = onBackClick,
                     shape = CircleShape,
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
-                        contentColor = MaterialTheme.colorScheme.onSurface
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer
                     ),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                    ),
+                    border = null,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(48.dp).liquidTouch(
+                            CircleShape,
+                            glass = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                        )
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -160,12 +162,15 @@ fun TransferWalletScreen(
                     enabled = canSubmit,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
+                        containerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(48.dp).liquidTouch(
+                            CircleShape,
+                            glass = if (canSubmit) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
+                        )
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
@@ -258,7 +263,7 @@ fun TransferWalletScreen(
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
                                 .padding(end = 18.dp)
-                                .size(40.dp)
+                                .size(40.dp).liquidTouch(CircleShape)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -380,7 +385,7 @@ fun TransferWalletScreen(
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(34.dp)
+                                        .height(34.dp).liquidTouch(RoundedCornerShape(10.dp))
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
@@ -409,7 +414,7 @@ fun TransferWalletScreen(
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(34.dp)
+                                    .height(34.dp).liquidTouch(RoundedCornerShape(10.dp))
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
@@ -578,7 +583,7 @@ private fun WalletEndpointSelectorRow(
     Surface(
         onClick = onClick,
         color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().liquidTouch(RectangleShape, pull = false)
     ) {
         Row(
             modifier = Modifier
@@ -710,7 +715,7 @@ private fun WalletPickerBottomSheet(
                         } else {
                             Color.Transparent
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().liquidTouch(RectangleShape, pull = false)
                     ) {
                         Row(
                             modifier = Modifier

@@ -1,5 +1,7 @@
 package com.aol.moneytracker.presentation.screens.settings
 
+import androidx.compose.ui.graphics.RectangleShape
+import com.aol.moneytracker.presentation.components.liquidTouch
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -437,7 +439,7 @@ fun SettingsScreen(
                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                                 }
                             ),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().liquidTouch(RoundedCornerShape(16.dp))
                         ) {
                             Row(
                                 modifier = Modifier
@@ -480,7 +482,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { isLanguageDialogOpen = false }) {
+                TextButton(modifier = Modifier.liquidTouch(CircleShape), onClick = { isLanguageDialogOpen = false }) {
                     Text(stringResource(R.string.action_close))
                 }
             }
@@ -504,7 +506,7 @@ fun SettingsBackButton(
         border = BorderStroke(0.7.dp, borderColor),
         modifier = modifier
             .padding(start = 8.dp)
-            .size(36.dp)
+            .size(36.dp).liquidTouch(CircleShape)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -569,6 +571,7 @@ private fun SettingsNavigationRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .liquidTouch(RectangleShape, pull = false)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -626,6 +629,7 @@ private fun SettingsSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .liquidTouch(RectangleShape, pull = false)
             .clickable { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -700,7 +704,7 @@ private fun ThemeModeSelectorChip(
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
             }
         ),
-        modifier = modifier.height(42.dp)
+        modifier = modifier.height(42.dp).liquidTouch(RoundedCornerShape(14.dp))
     ) {
         Row(
             modifier = Modifier

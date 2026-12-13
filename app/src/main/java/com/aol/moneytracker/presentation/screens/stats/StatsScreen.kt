@@ -1,5 +1,10 @@
 package com.aol.moneytracker.presentation.screens.stats
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.aol.moneytracker.presentation.components.LocalGlassBackdrop
+import com.aol.moneytracker.presentation.components.rememberGlassBackdrop
+import com.aol.moneytracker.presentation.components.glassBackdrop
+import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -128,6 +133,8 @@ fun StatsScreen(
         uiState.summary.totalIncome
     }
 
+    val pageBackdrop = rememberGlassBackdrop()
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -141,7 +148,9 @@ fun StatsScreen(
     ) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .glassBackdrop(pageBackdrop, MaterialTheme.colorScheme.background),
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
@@ -322,14 +331,16 @@ fun StatsScreen(
         )
 
         // Stats TopBar (slides together with StatsScreen during pager swipe)
-        StatsTopBar(
-            months = months,
-            selectedMonth = selectedMonth,
-            onMonthSelected = onMonthSelected,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .zIndex(10f)
-        )
+        CompositionLocalProvider(LocalGlassBackdrop provides pageBackdrop) {
+            StatsTopBar(
+                months = months,
+                selectedMonth = selectedMonth,
+                onMonthSelected = onMonthSelected,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .zIndex(10f)
+            )
+        }
     }
 }
 
@@ -344,9 +355,11 @@ fun StatsTopBar(
     onMonthSelected: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = Color.Transparent
+    // Not a Surface, which would clip a tugged button. It still keeps touches off what lies under.
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {}
     ) {
         Box(
             modifier = Modifier
@@ -376,6 +389,7 @@ fun StatsTopBar(
                         selectedItem = selectedMonth,
                         onItemSelected = onMonthSelected,
                         dropdownName = "StatsMonthDropdown",
+                        glassTrigger = true,
                         triggerShape = CircleShape,
                         triggerHeight = 38.dp,
                         triggerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -412,7 +426,7 @@ fun ChartViewToggle(
                 onClick = { onToggle(false) },
                 shape = CircleShape,
                 color = if (!isDonutView) MaterialTheme.colorScheme.primary else Color.Transparent,
-                modifier = Modifier.size(34.dp)
+                modifier = Modifier.size(34.dp).liquidTouch(CircleShape)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -431,7 +445,7 @@ fun ChartViewToggle(
                 onClick = { onToggle(true) },
                 shape = CircleShape,
                 color = if (isDonutView) MaterialTheme.colorScheme.primary else Color.Transparent,
-                modifier = Modifier.size(34.dp)
+                modifier = Modifier.size(34.dp).liquidTouch(CircleShape)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -1024,7 +1038,7 @@ fun CategoryBreakdownCard(
             width = if (isSelected) 1.5.dp else 1.dp,
             color = if (isSelected) color else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
         ),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth().liquidTouch(RoundedCornerShape(20.dp))
     ) {
         Column(
             modifier = Modifier

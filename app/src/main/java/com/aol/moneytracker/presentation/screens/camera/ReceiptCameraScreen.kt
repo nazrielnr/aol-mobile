@@ -1,5 +1,7 @@
 package com.aol.moneytracker.presentation.screens.camera
 
+import androidx.compose.foundation.shape.CircleShape
+import com.aol.moneytracker.presentation.components.liquidTouch
 import android.app.DatePickerDialog
 import android.graphics.Bitmap
 import android.net.Uri
@@ -151,12 +153,12 @@ fun ReceiptCameraScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 onClick = { galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                modifier = Modifier.weight(1f), enabled = !isProcessing
+                modifier = Modifier.weight(1f).height(40.dp).liquidTouch(CircleShape), enabled = !isProcessing
             ) {
                 Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
                 Text(" Galeri")
             }
-            Button(onClick = { cameraLauncher.launch(null) }, modifier = Modifier.weight(1f), enabled = !isProcessing) {
+            Button(onClick = { cameraLauncher.launch(null) }, modifier = Modifier.weight(1f).height(40.dp).liquidTouch(CircleShape), enabled = !isProcessing) {
                 Icon(Icons.Default.CameraAlt, contentDescription = null)
                 Text(" Foto")
             }
@@ -181,7 +183,7 @@ fun ReceiptCameraScreen(
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
-            OutlinedButton(onClick = {
+            OutlinedButton(modifier = Modifier.height(40.dp).liquidTouch(CircleShape), onClick = {
                 val calendar = Calendar.getInstance().apply { timeInMillis = dateMillis }
                 DatePickerDialog(
                     context,
@@ -211,7 +213,7 @@ fun ReceiptCameraScreen(
                         TransactionType.EXPENSE, categoryId, rawText, dateMillis
                     )
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(40.dp).liquidTouch(CircleShape),
                 enabled = merchant.isNotBlank() && (amountText.toLongOrNull() ?: 0L) > 0L
             ) { Text("Simpan transaksi") }
         }

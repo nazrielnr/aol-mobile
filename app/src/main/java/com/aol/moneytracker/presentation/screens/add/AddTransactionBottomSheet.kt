@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.add
 
+import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -105,17 +106,17 @@ fun AddTransactionBottomSheet(
                 OutlinedButton(
                     onClick = { dismiss() },
                     shape = CircleShape,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-                    ),
+                    border = null,
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
-                        contentColor = MaterialTheme.colorScheme.onSurface
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp)
+                        .height(50.dp).liquidTouch(
+                            CircleShape,
+                            glass = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                        )
                 ) {
                     Text(
                         text = stringResource(R.string.action_cancel),
@@ -144,12 +145,15 @@ fun AddTransactionBottomSheet(
                     enabled = isValid,
                     modifier = Modifier
                         .weight(1.35f)
-                        .height(50.dp),
+                        .height(50.dp).liquidTouch(
+                            CircleShape,
+                            glass = if (isValid) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
+                        ),
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
+                        containerColor = Color.Transparent,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        disabledContainerColor = Color.Transparent,
                         disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                     )
                 ) {
@@ -279,6 +283,7 @@ fun AddTransactionBottomSheet(
                                 color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
                                 modifier = Modifier
                                     .height(30.dp)
+                                    .liquidTouch(RoundedCornerShape(10.dp))
                                     .clickable { rawAmount = "" }
                             ) {
                                 Row(
@@ -392,7 +397,7 @@ private fun QuickAmountChip(
         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = Modifier
             .height(30.dp)
-            .clickable { onClick() }
+            .clickable { onClick() }.liquidTouch(RoundedCornerShape(10.dp))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp),

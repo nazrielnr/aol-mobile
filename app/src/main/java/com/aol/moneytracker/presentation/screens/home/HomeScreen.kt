@@ -1,5 +1,10 @@
 package com.aol.moneytracker.presentation.screens.home
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.aol.moneytracker.presentation.components.LocalGlassBackdrop
+import com.aol.moneytracker.presentation.components.rememberGlassBackdrop
+import com.aol.moneytracker.presentation.components.glassBackdrop
+import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -299,6 +304,7 @@ fun HomeScreen(
     }
 
     val appColors = MoneyTrackerTheme.colors
+    val pageBackdrop = rememberGlassBackdrop()
 
     Box(
         modifier = modifier
@@ -313,6 +319,7 @@ fun HomeScreen(
                 .height(statusBarHeight + topBarContentHeight + heroSectionHeight + 40.dp)
                 .align(Alignment.TopCenter)
                 .zIndex(1f)
+                .glassBackdrop(pageBackdrop, bgColor)
                 .drawWithCache {
                     val w = size.width
                     val h = size.height
@@ -479,7 +486,7 @@ fun HomeScreen(
                                             if (size.width > syncedHeaderPillWidthPx) {
                                                 syncedHeaderPillWidthPx = size.width
                                             }
-                                        }
+                                        }.liquidTouch(CircleShape)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(start = 12.dp, end = 8.dp),
@@ -541,7 +548,7 @@ fun HomeScreen(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 6.dp)
+                                .padding(horizontal = 20.dp, vertical = 6.dp).height(42.dp).liquidTouch(RoundedCornerShape(20.dp))
                         ) {
                             Row(
                                 modifier = Modifier
@@ -716,16 +723,18 @@ fun HomeScreen(
         }
 
         // Pinned Home TopBar (slides together with HomeScreen during HorizontalPager swipe)
-        GlobalTopBar(
-            months = months,
-            selectedMonth = selectedMonth,
-            onMonthSelected = onMonthSelected,
-            onSettingsClick = onSettingsClick,
-            onNotificationClick = onNotificationClick,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .zIndex(10f)
-        )
+        CompositionLocalProvider(LocalGlassBackdrop provides pageBackdrop) {
+            GlobalTopBar(
+                months = months,
+                selectedMonth = selectedMonth,
+                onMonthSelected = onMonthSelected,
+                onSettingsClick = onSettingsClick,
+                onNotificationClick = onNotificationClick,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .zIndex(10f)
+            )
+        }
     }
 
     // Transaction Detail Modal Bottom Sheet
@@ -760,6 +769,7 @@ fun HomeScreen(
             },
             confirmButton = {
                 TextButton(
+                    modifier = Modifier.liquidTouch(CircleShape),
                     onClick = {
                         viewModel.deleteTransaction(tx.id)
                         transactionToDelete = null
@@ -769,7 +779,7 @@ fun HomeScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { transactionToDelete = null }) {
+                TextButton(modifier = Modifier.liquidTouch(CircleShape), onClick = { transactionToDelete = null }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

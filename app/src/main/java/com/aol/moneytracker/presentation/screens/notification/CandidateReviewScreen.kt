@@ -1,5 +1,7 @@
 package com.aol.moneytracker.presentation.screens.notification
 
+import androidx.compose.ui.graphics.Color
+import com.aol.moneytracker.presentation.components.liquidTouch
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -386,7 +388,7 @@ private fun CandidateCard(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .height(44.dp).liquidTouch(CircleShape)
                 ) {
                     Text(
                         text = stringResource(R.string.candidate_reject),
@@ -406,7 +408,7 @@ private fun CandidateCard(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .height(44.dp).liquidTouch(CircleShape)
                 ) {
                     Text(
                         text = stringResource(R.string.candidate_review),
@@ -504,13 +506,14 @@ private fun CandidateConfirmSheet(
                     onClick = onDismiss,
                     enabled = !isSubmitting,
                     shape = CircleShape,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer),
+                    border = null,
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp)
+                        .height(50.dp).liquidTouch(
+                            CircleShape,
+                            glass = if (!isSubmitting) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
+                        )
                 ) {
                     Text(
                         text = stringResource(R.string.action_cancel),
@@ -523,14 +526,17 @@ private fun CandidateConfirmSheet(
                     enabled = selectedWalletId != null && !isSubmitting && candidate.isConfirmable,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
+                        containerColor = Color.Transparent,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        disabledContainerColor = Color.Transparent,
                         disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                     ),
                     modifier = Modifier
                         .weight(1.35f)
-                        .height(50.dp)
+                        .height(50.dp).liquidTouch(
+                            CircleShape,
+                            glass = if (selectedWalletId != null && !isSubmitting && candidate.isConfirmable) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
+                        )
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
@@ -702,6 +708,7 @@ private fun CandidateConfirmSheet(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .liquidTouch(RoundedCornerShape(16.dp))
                                 .clickable {
                                     if (!isSubmitting) selectedWalletId = wallet.id
                                 }
@@ -753,7 +760,7 @@ private fun CandidateConfirmSheet(
             TextButton(
                 onClick = onReject,
                 enabled = !isSubmitting,
-                modifier = Modifier.align(Alignment.Start)
+                modifier = Modifier.align(Alignment.Start).liquidTouch(CircleShape)
             ) {
                 Text(
                     text = stringResource(R.string.candidate_reject),

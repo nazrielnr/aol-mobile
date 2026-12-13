@@ -324,106 +324,45 @@ fun TransactionDetailBottomSheet(
             }
         },
         footer = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        dismiss {
-                            if (onEditClick != null) {
-                                onEditClick(effectiveTransaction)
-                            } else {
-                                AddTransactionActivity.startEdit(context, effectiveTransaction)
+            val colors = MaterialTheme.colorScheme
+            val confirming = isConfirmationMode && onConfirmClick != null
+            LiquidButtonRow(
+                surfaceColor = colors.surfaceContainerLow,
+                buttons = listOf(
+                    LiquidButton(
+                        label = if (isConfirmationMode) stringResource(R.string.voice_action_edit_continue) else "Edit",
+                        icon = Icons.Outlined.Edit,
+                        containerColor = colors.surfaceContainerHighest,
+                        contentColor = colors.onSurface,
+                        onClick = {
+                            dismiss {
+                                if (onEditClick != null) {
+                                    onEditClick(effectiveTransaction)
+                                } else {
+                                    AddTransactionActivity.startEdit(context, effectiveTransaction)
+                                }
                             }
                         }
-                    },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
-                        contentColor = MaterialTheme.colorScheme.onSurface
                     ),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(17.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (isConfirmationMode) stringResource(R.string.voice_action_edit_continue) else "Edit",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                if (isConfirmationMode && onConfirmClick != null) {
-                    Button(
-                        onClick = { dismiss { onConfirmClick(effectiveTransaction) } },
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                    if (confirming) {
+                        LiquidButton(
+                            label = stringResource(R.string.action_save),
+                            icon = Icons.Default.Check,
+                            containerColor = colors.primary,
+                            contentColor = colors.onPrimary,
+                            onClick = { dismiss { onConfirmClick?.invoke(effectiveTransaction) } }
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.action_save),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
+                    } else {
+                        LiquidButton(
+                            label = stringResource(R.string.action_delete),
+                            icon = Icons.Outlined.DeleteOutline,
+                            containerColor = colors.errorContainer,
+                            contentColor = colors.onErrorContainer,
+                            onClick = { dismiss { onDeleteClick(effectiveTransaction) } }
                         )
                     }
-                } else {
-                    Button(
-                        onClick = { dismiss { onDeleteClick(effectiveTransaction) } },
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.action_delete),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                        )
-                    }
-                }
-            }
+                )
+            )
         }
     ) {
         Column(
@@ -785,6 +724,7 @@ fun TransactionDetailBottomSheet(
 
                                 Box(
                                     modifier = Modifier
+                                        .liquidTouch(CircleShape)
                                         .clip(CircleShape)
                                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
                                         .clickable {
@@ -905,7 +845,7 @@ fun TransactionTypePillBar(
             .border(1.dp, activeColor.copy(alpha = 0.34f), CircleShape)
             .let { base ->
                 if (interactive && onSelectType != null) {
-                    base.clickable {
+                    base.liquidTouch(CircleShape).clickable {
                         val nextType = if (isIncome) TransactionType.EXPENSE else TransactionType.INCOME
                         onSelectType(nextType)
                     }
@@ -964,7 +904,7 @@ fun TransactionLocationMapCard(
             .fillMaxWidth()
             .let { base ->
                 if (onClick != null) base.clickable { onClick() } else base
-            }
+            }.liquidTouch(RoundedCornerShape(14.dp))
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // 1. Visual Vector Mini-Map Preview

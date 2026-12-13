@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.wallet
 
+import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -334,7 +335,7 @@ fun WalletScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Button(onClick = { AddWalletActivity.start(context) }) {
+                        Button(modifier = Modifier.liquidTouch(CircleShape), onClick = { AddWalletActivity.start(context) }) {
                             Icon(Icons.Default.Add, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text("Tambah rekening")
@@ -435,7 +436,7 @@ fun WalletScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 5.dp)
+                        .padding(horizontal = 20.dp, vertical = 5.dp).liquidTouch(RoundedCornerShape(18.dp))
                 ) {
                     Row(
                         modifier = Modifier
@@ -549,7 +550,7 @@ fun WalletCard(
         border = BorderStroke(1.dp, onWalletCard.copy(alpha = 0.14f)),
         modifier = modifier
             .width(268.dp)
-            .height(158.dp)
+            .height(158.dp).liquidTouch(RoundedCornerShape(24.dp))
     ) {
         Box(
             modifier = Modifier
@@ -654,7 +655,7 @@ fun WalletCard(
                         shape = CircleShape,
                         color = onWalletCard.copy(alpha = 0.15f),
                         border = BorderStroke(0.8.dp, onWalletCard.copy(alpha = 0.25f)),
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(32.dp).liquidTouch(CircleShape)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -694,7 +695,7 @@ fun WalletActionCard(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)),
-        modifier = modifier
+        modifier = modifier.liquidTouch(RoundedCornerShape(18.dp))
     ) {
         Row(
             modifier = Modifier

@@ -1,5 +1,7 @@
 package com.aol.moneytracker.presentation.screens.add
 
+import androidx.compose.ui.graphics.RectangleShape
+import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -238,16 +240,16 @@ fun AddTransactionScreen(
                     onClick = onBackClick,
                     shape = CircleShape,
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
-                        contentColor = MaterialTheme.colorScheme.onSurface
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer
                     ),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                    ),
+                    border = null,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(48.dp).liquidTouch(
+                            CircleShape,
+                            glass = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                        )
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -309,12 +311,15 @@ fun AddTransactionScreen(
                     enabled = isValid,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
+                        containerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(48.dp).liquidTouch(
+                            CircleShape,
+                            glass = if (isValid) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
+                        )
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
@@ -422,7 +427,7 @@ fun AddTransactionScreen(
                                 modifier = Modifier
                                     .align(Alignment.CenterEnd)
                                     .padding(end = 18.dp)
-                                    .size(40.dp)
+                                    .size(40.dp).liquidTouch(CircleShape)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
@@ -465,7 +470,7 @@ fun AddTransactionScreen(
                         Surface(
                             onClick = { isCategorySheetOpen = true },
                             color = Color.Transparent,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().liquidTouch(RectangleShape, pull = false)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -559,7 +564,7 @@ fun AddTransactionScreen(
                                         onClick = { rawAmount = "" },
                                         shape = CircleShape,
                                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        modifier = Modifier.size(28.dp)
+                                        modifier = Modifier.size(28.dp).liquidTouch(CircleShape)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
@@ -647,7 +652,7 @@ fun AddTransactionScreen(
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(34.dp)
+                                        .height(34.dp).liquidTouch(RoundedCornerShape(10.dp))
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
@@ -738,6 +743,7 @@ fun AddTransactionScreen(
 
                                 Box(
                                     modifier = Modifier
+                                        .liquidTouch(CircleShape)
                                         .clip(CircleShape)
                                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
                                         .clickable {
@@ -775,6 +781,7 @@ fun AddTransactionScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .liquidTouch(RoundedCornerShape(14.dp))
                                         .clip(RoundedCornerShape(14.dp))
                                         .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.28f))
                                         .border(
@@ -830,6 +837,7 @@ fun AddTransactionScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
+                                                    .liquidTouch(RoundedCornerShape(8.dp), pull = false)
                                                     .clip(RoundedCornerShape(8.dp))
                                                     .clickable {
                                                         editingItemIndex = idx
@@ -901,6 +909,7 @@ fun AddTransactionScreen(
                                                 Box(
                                                     modifier = Modifier
                                                         .size(24.dp)
+                                                        .liquidTouch(CircleShape)
                                                         .clip(CircleShape)
                                                         .clickable {
                                                             purchasedItems.removeAt(idx)
@@ -954,6 +963,7 @@ fun AddTransactionScreen(
 
                                 Box(
                                     modifier = Modifier
+                                        .liquidTouch(CircleShape)
                                         .clip(CircleShape)
                                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
                                         .clickable { isLocationSheetOpen = true }
@@ -1095,7 +1105,7 @@ fun AddTransactionScreen(
                             } else {
                                 Color.Transparent
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().liquidTouch(RectangleShape, pull = false)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -1306,7 +1316,7 @@ private fun TxDateTimeFieldsRow(
             ),
             modifier = Modifier
                 .weight(1.55f)
-                .height(54.dp)
+                .height(54.dp).liquidTouch(RoundedCornerShape(14.dp))
         ) {
             Row(
                 modifier = Modifier
@@ -1347,7 +1357,7 @@ private fun TxDateTimeFieldsRow(
             ),
             modifier = Modifier
                 .weight(0.85f)
-                .height(54.dp)
+                .height(54.dp).liquidTouch(RoundedCornerShape(14.dp))
         ) {
             Row(
                 modifier = Modifier
@@ -1426,17 +1436,17 @@ private fun TxDateTimePickerSheet(
                     OutlinedButton(
                         onClick = { dismiss() },
                         shape = CircleShape,
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-                        ),
+                        border = null,
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
-                            contentColor = MaterialTheme.colorScheme.onSurface
+                            containerColor = Color.Transparent,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .height(48.dp).liquidTouch(
+                            CircleShape,
+                            glass = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                        )
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -1457,12 +1467,15 @@ private fun TxDateTimePickerSheet(
                         },
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
+                            containerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         modifier = Modifier
                             .weight(1.35f)
-                            .height(48.dp)
+                            .height(48.dp).liquidTouch(
+                            CircleShape,
+                            glass = MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
+                        )
                     ) {
                         Icon(
                             imageVector = Icons.Default.Check,
@@ -1523,7 +1536,7 @@ private fun TxDateTimePickerSheet(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .height(38.dp)
+                            .height(38.dp).liquidTouch(RoundedCornerShape(12.dp))
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
@@ -1572,7 +1585,7 @@ private fun TxDateTimePickerSheet(
                                     displayedMonth -= 1
                                 }
                             },
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.size(36.dp).liquidTouch(CircleShape)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
@@ -1599,7 +1612,7 @@ private fun TxDateTimePickerSheet(
                                     displayedMonth += 1
                                 }
                             },
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.size(36.dp).liquidTouch(CircleShape)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -1693,9 +1706,9 @@ private fun TxDateTimePickerSheet(
                                                 Color.Transparent
                                             },
                                             border = if (isToday && !isSelectedDay) {
-                                                BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                                                BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.88f))
                                             } else null,
-                                            modifier = Modifier.size(38.dp)
+                                            modifier = Modifier.size(38.dp).liquidTouch(CircleShape)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
@@ -1771,7 +1784,7 @@ private fun TxDateTimePickerSheet(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .height(36.dp)
+                            .height(36.dp).liquidTouch(RoundedCornerShape(12.dp))
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
@@ -1895,7 +1908,7 @@ private fun TxWalletSelectorRow(
     Surface(
         onClick = onClick,
         color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().liquidTouch(RectangleShape, pull = false)
     ) {
         Row(
             modifier = Modifier
@@ -2036,7 +2049,7 @@ private fun TxWalletPickerSheet(
                         } else {
                             Color.Transparent
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().liquidTouch(RectangleShape, pull = false)
                     ) {
                         Row(
                             modifier = Modifier
@@ -2177,17 +2190,17 @@ private fun TxPurchasedItemEditorSheet(
                 OutlinedButton(
                     onClick = { dismiss() },
                     shape = CircleShape,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-                    ),
+                    border = null,
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
-                        contentColor = MaterialTheme.colorScheme.onSurface
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(48.dp).liquidTouch(
+                            CircleShape,
+                            glass = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                        )
                 ) {
                     Text(
                         text = stringResource(R.string.action_cancel),
@@ -2211,9 +2224,13 @@ private fun TxPurchasedItemEditorSheet(
                     },
                     enabled = canSave,
                     shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, disabledContainerColor = Color.Transparent),
                     modifier = Modifier
                         .weight(1.35f)
-                        .height(48.dp)
+                        .height(48.dp).liquidTouch(
+                            CircleShape,
+                            glass = if (canSave) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
+                        )
                 ) {
                     Text(
                         text = "Simpan Item",
@@ -2256,7 +2273,7 @@ private fun TxPurchasedItemEditorSheet(
                         onClick = { if (itemQty > 1) itemQty-- },
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(36.dp).liquidTouch(CircleShape)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -2277,7 +2294,7 @@ private fun TxPurchasedItemEditorSheet(
                         onClick = { itemQty++ },
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(36.dp).liquidTouch(CircleShape)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -2371,17 +2388,17 @@ private fun TxLocationPickerSheet(
                 OutlinedButton(
                     onClick = { dismiss() },
                     shape = CircleShape,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-                    ),
+                    border = null,
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
-                        contentColor = MaterialTheme.colorScheme.onSurface
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(48.dp).liquidTouch(
+                            CircleShape,
+                            glass = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                        )
                 ) {
                     Text(
                         text = stringResource(R.string.action_cancel),
@@ -2396,9 +2413,13 @@ private fun TxLocationPickerSheet(
                         }
                     },
                     shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, disabledContainerColor = Color.Transparent),
                     modifier = Modifier
                         .weight(1.35f)
-                        .height(48.dp)
+                        .height(48.dp).liquidTouch(
+                            CircleShape,
+                            glass = MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
+                        )
                 ) {
                     Text(
                         text = "Terapkan Lokasi",

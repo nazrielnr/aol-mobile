@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.notification
 
+import com.aol.moneytracker.presentation.components.liquidTouch
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
@@ -313,7 +314,7 @@ fun NotificationScreen(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     ),
-                    modifier = Modifier.height(36.dp)
+                    modifier = Modifier.height(36.dp).liquidTouch(CircleShape)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp),
@@ -536,7 +537,7 @@ private fun NotificationFilterChip(
             width = 1.dp,
             color = borderColor
         ),
-        modifier = Modifier.height(34.dp)
+        modifier = Modifier.height(34.dp).liquidTouch(CircleShape)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp),
@@ -618,7 +619,7 @@ private fun NotificationItemCard(
         ),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 5.dp)
+            .padding(horizontal = 20.dp, vertical = 5.dp).liquidTouch(RoundedCornerShape(18.dp))
     ) {
         Row(
             modifier = Modifier
@@ -796,21 +797,21 @@ private fun NotificationDetailBottomSheet(
                     onClick = { dismiss { onDelete() } },
                     shape = CircleShape,
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
-                        contentColor = MaterialTheme.colorScheme.error
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer
                     ),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
-                    ),
+                    border = null,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(48.dp).liquidTouch(
+                            CircleShape,
+                            glass = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                        )
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -820,7 +821,7 @@ private fun NotificationDetailBottomSheet(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp
                         ),
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.onErrorContainer
                     )
                 }
 
@@ -828,12 +829,15 @@ private fun NotificationDetailBottomSheet(
                     onClick = { dismiss() },
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
+                        containerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(48.dp).liquidTouch(
+                            CircleShape,
+                            glass = MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
+                        )
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
@@ -1169,6 +1173,7 @@ private fun NotificationDetailBottomSheet(
                         Spacer(modifier = Modifier.width(12.dp))
 
                         Surface(
+                            modifier = Modifier.liquidTouch(CircleShape),
                             onClick = { dismiss { onToggleRead() } },
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHighest,
