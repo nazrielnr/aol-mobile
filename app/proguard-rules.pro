@@ -6,3 +6,7 @@
 
 -keepattributes *Annotation*
 -dontwarn java.awt.**
+
+# Crash traces stay readable.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable

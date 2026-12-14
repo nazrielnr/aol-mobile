@@ -65,7 +65,7 @@ fun ModernTransactionCard(
     // One day reads as one block: round outside, nearly square where rows meet.
     val top = if (first) 22.dp else 6.dp
     val bottom = if (last) 22.dp else 6.dp
-    val shape = RoundedCornerShape(top, top, bottom, bottom)
+    val shape = if (top == bottom) SmoothShape(top) else RoundedCornerShape(top, top, bottom, bottom)
 
     Surface(
         onClick = onClick,

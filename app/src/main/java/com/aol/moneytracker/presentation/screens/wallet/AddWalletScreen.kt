@@ -1,18 +1,15 @@
 package com.aol.moneytracker.presentation.screens.wallet
 
-import com.aol.moneytracker.presentation.components.ControlHeight
-import androidx.compose.foundation.clickable
+import com.aol.moneytracker.presentation.components.SmoothShape
 import com.aol.moneytracker.presentation.components.cardTilt
 import com.aol.moneytracker.presentation.components.WalletPassShape
 import com.aol.moneytracker.presentation.components.WalletPass
-import androidx.compose.ui.graphics.RectangleShape
 import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,22 +22,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -54,26 +39,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.aol.moneytracker.R
 import com.aol.moneytracker.presentation.components.FinCategory
 import com.aol.moneytracker.presentation.components.FinInstitution
 import com.aol.moneytracker.presentation.components.FinInstitutionSelectorSheet
-import com.aol.moneytracker.presentation.components.FinInstitutionSelectorTrigger
 import com.aol.moneytracker.presentation.components.FinLogoMapping
 import com.aol.moneytracker.presentation.components.StandardModalBottomSheet
 import com.aol.moneytracker.presentation.components.UniversalSubScreenScaffold
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
 import com.aol.moneytracker.util.CurrencyFormatter
+import com.aol.moneytracker.presentation.components.FormSubmitButton
+import com.aol.moneytracker.presentation.components.QuickAmounts
+import com.aol.moneytracker.presentation.components.LiquidSwitcher
+import com.aol.moneytracker.presentation.components.FinLogoCircleBadge
+import com.aol.moneytracker.presentation.components.SoftSurface
+import com.aol.moneytracker.presentation.components.FormList
+import com.aol.moneytracker.presentation.components.ListRow
+import com.aol.moneytracker.presentation.components.ListTextRow
+import com.aol.moneytracker.presentation.components.FormIcon
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Sell
+import androidx.compose.material.icons.outlined.Payments
+import com.aol.moneytracker.presentation.components.SheetGroup
+import com.aol.moneytracker.presentation.components.SheetRow
 
 @Composable
 fun AddWalletScreen(
@@ -170,75 +162,43 @@ fun AddWalletScreen(
         onBackClick = onBackClick,
         isScrolledOverride = listState.canScrollBackward,
         bottomBar = { navigationBarHeight ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 20.dp, vertical = 14.dp)
-                    .padding(bottom = navigationBarHeight),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            FormSubmitButton(
+                text = stringResource(R.string.action_save),
+                enabled = true,
+                bottomInset = navigationBarHeight
             ) {
-                Button(
-                    onClick = {
-                        val updatedGradient = FinLogoMapping.resolveCardGradient(
-                            context,
-                            selectedInstitution.id,
-                            appColors.isDark
+                val updatedGradient = FinLogoMapping.resolveCardGradient(
+                    context,
+                    selectedInstitution.id,
+                    appColors.isDark
+                )
+                if (initialWallet != null) {
+                    onSaveWallet(
+                        initialWallet.copy(
+                            providerKey = selectedInstitution.id,
+                            typeRes = selectedInstitution.category.labelRes,
+                            gradientColors = updatedGradient,
+                            icon = selectedInstitution.fallbackIcon,
+                            balance = parsedBalance,
+                            customName = customWalletName,
+                            customType = resolvedCategory,
+                            showCategoryOnCard = showCategoryOnCard
                         )
-                        if (initialWallet != null) {
-                            onSaveWallet(
-                                initialWallet.copy(
-                                    providerKey = selectedInstitution.id,
-                                    typeRes = selectedInstitution.category.labelRes,
-                                    gradientColors = updatedGradient,
-                                    icon = selectedInstitution.fallbackIcon,
-                                    balance = parsedBalance,
-                                    customName = customWalletName,
-                                    customType = resolvedCategory,
-                                    showCategoryOnCard = showCategoryOnCard
-                                )
-                            )
-                        } else {
-                            onSaveWallet(
-                                WalletItem(
-                                    id = "${selectedInstitution.id}_${System.currentTimeMillis()}",
-                                    providerKey = selectedInstitution.id,
-                                    nameRes = R.string.wallet_bca_name,
-                                    accountNumberRes = R.string.wallet_bca_number,
-                                    balance = parsedBalance,
-                                    typeRes = selectedInstitution.category.labelRes,
-                                    gradientColors = updatedGradient,
-                                    icon = selectedInstitution.fallbackIcon,
-                                    customName = customWalletName,
-                                    customType = resolvedCategory,
-                                    showCategoryOnCard = showCategoryOnCard
-                                )
-                            )
-                        }
-                    },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(ControlHeight).liquidTouch(
-                            CircleShape,
-                            glass = MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
-                        )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.action_save),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
+                } else {
+                    onSaveWallet(
+                        WalletItem(
+                            id = "${selectedInstitution.id}_${System.currentTimeMillis()}",
+                            providerKey = selectedInstitution.id,
+                            nameRes = R.string.wallet_bca_name,
+                            accountNumberRes = R.string.wallet_bca_number,
+                            balance = parsedBalance,
+                            typeRes = selectedInstitution.category.labelRes,
+                            gradientColors = updatedGradient,
+                            icon = selectedInstitution.fallbackIcon,
+                            customName = customWalletName,
+                            customType = resolvedCategory,
+                            showCategoryOnCard = showCategoryOnCard
                         )
                     )
                 }
@@ -249,7 +209,7 @@ fun AddWalletScreen(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 1. Live Wallet Card Preview at Top
             item {
@@ -263,302 +223,116 @@ fun AddWalletScreen(
                 )
             }
 
-            // 2. Section: Institusi & Identitas Wallet
             item {
-                AddWalletGroupCard {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
-                        AddWalletCardRowHeader(
-                            title = stringResource(R.string.wallet_config_provider_label)
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // 3 Pills: Bank | E-Wallet | Tunai
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val tabs = listOf(
-                                Triple(
-                                    FinCategory.BANK,
-                                    stringResource(R.string.wallet_category_tab_bank),
-                                    Icons.Outlined.AccountBalance
-                                ),
-                                Triple(
-                                    FinCategory.EWALLET,
-                                    stringResource(R.string.wallet_category_tab_ewallet),
-                                    Icons.Outlined.Payments
-                                ),
-                                Triple(
-                                    FinCategory.CASH,
-                                    stringResource(R.string.wallet_category_tab_cash),
-                                    Icons.Outlined.AccountBalanceWallet
-                                )
-                            )
-                            tabs.forEach { (category, label, tabIcon) ->
-                                CategorySelectorChip(
-                                    label = label,
-                                    icon = tabIcon,
-                                    isSelected = activeCategoryTab == category,
-                                    onClick = {
-                                        activeCategoryTab = category
-                                        if (category == FinCategory.CASH) {
-                                            selectedInstitution = FinLogoMapping.cashInstitution
-                                        } else {
-                                            val firstInCategory = FinLogoMapping.byCategory(category).firstOrNull()
-                                            if (firstInCategory != null && selectedInstitution.category != category) {
-                                                selectedInstitution = firstInCategory
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
+                val types = listOf(FinCategory.BANK, FinCategory.EWALLET, FinCategory.CASH)
+                val labels = listOf(
+                    stringResource(R.string.wallet_category_tab_bank),
+                    stringResource(R.string.wallet_category_tab_ewallet),
+                    stringResource(R.string.wallet_category_tab_cash)
+                )
+                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    LiquidSwitcher(
+                        descriptions = labels,
+                        selectedIndex = types.indexOf(activeCategoryTab).coerceAtLeast(0),
+                        onSelect = { index ->
+                            val category = types[index]
+                            activeCategoryTab = category
+                            if (category == FinCategory.CASH) {
+                                selectedInstitution = FinLogoMapping.cashInstitution
+                            } else if (selectedInstitution.category != category) {
+                                FinLogoMapping.byCategory(category).firstOrNull()?.let { selectedInstitution = it }
                             }
-                        }
-
-                        // Selector Trigger ONLY for Bank and E-Wallet (Tunai has NO selector because it is fixed)
-                        if (activeCategoryTab != FinCategory.CASH) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            FinInstitutionSelectorTrigger(
-                                selectedInstitution = selectedInstitution,
-                                onClick = { isInstitutionSelectorOpen = true }
-                            )
-                        }
-                    }
-
-                    AddWalletGroupDivider()
-
-                    // Nama Wallet / Akun (Opsional)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
-                        AddWalletCardRowHeader(
-                            title = stringResource(R.string.wallet_name_optional)
+                        },
+                        surface = MaterialTheme.colorScheme.background,
+                        height = 48.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { index, color ->
+                        Text(
+                            text = labels[index],
+                            style = MaterialTheme.typography.labelLarge,
+                            color = color,
+                            maxLines = 1
                         )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedTextField(
-                            value = walletName,
-                            onValueChange = { walletName = it },
-                            placeholder = {
-                                Text(
-                                    text = officialBankName,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                )
-                            },
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.25f)
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    AddWalletGroupDivider()
-
-                    // Kategori Akun Row (Selector Trigger + Optional Custom Input — NO PILLS)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
-                        AddWalletCardRowHeader(
-                            title = stringResource(R.string.wallet_config_type_label)
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Surface(
-                            onClick = { isAccountCategorySheetOpen = true },
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.48f),
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f)
-                            ),
-                            modifier = Modifier.fillMaxWidth().liquidTouch(RoundedCornerShape(16.dp))
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 12.dp)
-                                ) {
-                                    Text(
-                                        text = resolvedCategory,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    modifier = Modifier.size(30.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Default.KeyboardArrowDown,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        if (isCustomCategory) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            OutlinedTextField(
-                                value = customCategoryText,
-                                onValueChange = { customCategoryText = it },
-                                placeholder = {
-                                    Text(
-                                        text = stringResource(R.string.wallet_custom_category_hint),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                    )
-                                },
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                                singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.25f)
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
                     }
                 }
             }
 
-            // 3. Section: Saldo & Identitas Rekening
             item {
-                AddWalletGroupCard {
-                    // Row 1: Saldo Awal / Saat Ini (Rp) + Quick Nominal Chips
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                val balanceLabel = if (isEditMode) {
+                    stringResource(R.string.wallet_config_balance_label)
+                } else {
+                    stringResource(R.string.wallet_new_account_initial_balance)
+                }
+                // Cash has no institution to choose.
+                val hasInstitution = activeCategoryTab != FinCategory.CASH
+                FormList {
+                    if (hasInstitution) {
+                        ListRow(
+                            title = selectedInstitution.displayName,
+                            subtitle = stringResource(R.string.wallet_config_provider_label),
+                            last = false,
+                            leading = { FinLogoCircleBadge(idOrName = selectedInstitution.id, size = 44.dp) },
+                            onClick = { isInstitutionSelectorOpen = true }
+                        )
+                    }
+                    ListTextRow(
+                        value = walletName,
+                        onValueChange = { walletName = it },
+                        icon = Icons.Outlined.Edit,
+                        first = !hasInstitution,
+                        last = false,
+                        placeholder = stringResource(R.string.wallet_name_optional)
+                    )
+                    ListTextRow(
+                        value = rawBalance,
+                        onValueChange = { rawBalance = it },
+                        icon = Icons.Outlined.Payments,
+                        first = false,
+                        last = false,
+                        placeholder = balanceLabel,
+                        amount = true
+                    )
+                    ListRow(
+                        title = resolvedCategory,
+                        subtitle = stringResource(R.string.wallet_config_type_label),
+                        first = false,
+                        last = false,
+                        leading = { FormIcon(Icons.Outlined.Sell) },
+                        onClick = { isAccountCategorySheetOpen = true }
+                    )
+                    if (isCustomCategory) {
+                        ListTextRow(
+                            value = customCategoryText,
+                            onValueChange = { customCategoryText = it },
+                            icon = Icons.Outlined.Edit,
+                            first = false,
+                            last = false,
+                            placeholder = stringResource(R.string.wallet_custom_category_hint)
+                        )
+                    }
+                    SoftSurface(
+                        shape = RoundedCornerShape(6.dp, 6.dp, 22.dp, 22.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        AddWalletCardRowHeader(
-                            title = if (isEditMode) {
-                                stringResource(R.string.wallet_config_balance_label)
-                            } else {
-                                stringResource(R.string.wallet_new_account_initial_balance)
-                            }
+                        AddWalletSwitchRow(
+                            title = stringResource(R.string.wallet_show_category),
+                            checked = showCategoryOnCard,
+                            onCheckedChange = { showCategoryOnCard = it }
                         )
+                    }
+                }
+            }
 
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedTextField(
-                            value = rawBalance,
-                            onValueChange = { rawBalance = it.filter { ch -> ch.isDigit() } },
-                            placeholder = {
-                                Text(
-                                    text = "0",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                )
-                            },
-                            prefix = {
-                                Text(
-                                    text = "Rp ",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Next
-                            ),
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.25f)
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // Quick Balance Chips
-                        val quickAmounts = listOf(
-                            "+100rb" to 100_000L,
-                            "+500rb" to 500_000L,
-                            "+1jt" to 1_000_000L,
-                            "+5jt" to 5_000_000L
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            quickAmounts.forEach { (label, delta) ->
-                                Surface(
-                                    onClick = {
-                                        val next = (parsedBalance + delta).coerceAtMost(999_999_999_999L)
-                                        rawBalance = next.toString()
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
-                                    border = BorderStroke(
-                                        0.8.dp,
-                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(ControlHeight).liquidTouch(RoundedCornerShape(10.dp))
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 11.5.sp
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
+            item {
+                QuickAmounts(
+                    listOf("+100rb" to 100_000L, "+500rb" to 500_000L, "+1jt" to 1_000_000L, "+5jt" to 5_000_000L)
+                        .map { (label, delta) ->
+                            label to {
+                                rawBalance = (CurrencyFormatter.parseAmount(rawBalance) + delta)
+                                    .coerceAtMost(999_999_999_999L).toString()
                             }
                         }
-                    }
-
-                    AddWalletGroupDivider()
-
-                    AddWalletSwitchRow(
-                        title = stringResource(R.string.wallet_show_category),
-                        checked = showCategoryOnCard,
-                        onCheckedChange = { showCategoryOnCard = it }
-                    )
-                }
+                )
             }
 
             // 4. Optional Delete Account Row in Edit Mode
@@ -566,7 +340,7 @@ fun AddWalletScreen(
                 item {
                     Surface(
                         onClick = { onDeleteWallet(initialWallet.id) },
-                        shape = RoundedCornerShape(20.dp),
+                        shape = SmoothShape(20.dp),
                         color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.28f),
                         border = BorderStroke(
                             width = 1.dp,
@@ -574,7 +348,7 @@ fun AddWalletScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp).liquidTouch(RoundedCornerShape(20.dp))
+                            .padding(horizontal = 20.dp).liquidTouch(SmoothShape(20.dp))
                     ) {
                         Row(
                             modifier = Modifier
@@ -634,90 +408,33 @@ fun AddWalletScreen(
             title = stringResource(R.string.wallet_config_type_label),
             scrollable = true
         ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    val allCategoryChoices = presetCategories + stringResource(R.string.wallet_custom_option)
-                    allCategoryChoices.forEachIndexed { index, option ->
-                        val isCustomOption = index == allCategoryChoices.lastIndex
-                        val isSelected = if (isCustomOption) {
+            SheetGroup {
+                val allCategoryChoices = presetCategories + stringResource(R.string.wallet_custom_option)
+                allCategoryChoices.forEachIndexed { index, option ->
+                    val isCustomOption = index == allCategoryChoices.lastIndex
+                    SheetRow(
+                        title = option,
+                        first = index == 0,
+                        last = index == allCategoryChoices.lastIndex,
+                        selected = if (isCustomOption) {
                             isCustomCategory
                         } else {
                             !isCustomCategory && selectedPresetCategory == option
-                        }
-                        Surface(
-                            onClick = {
-                                if (isCustomOption) {
-                                    isCustomCategory = true
-                                } else {
-                                    isCustomCategory = false
-                                    selectedPresetCategory = option
-                                }
-                                dismiss()
-                            },
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                        },
+                        onClick = {
+                            if (isCustomOption) {
+                                isCustomCategory = true
                             } else {
-                                Color.Transparent
-                            },
-                            modifier = Modifier.fillMaxWidth().liquidTouch(RectangleShape, pull = false)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 18.dp, vertical = 15.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = option,
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                    ),
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    }
-                                )
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
+                                isCustomCategory = false
+                                selectedPresetCategory = option
                             }
+                            dismiss()
                         }
-                        if (index < allCategoryChoices.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 18.dp),
-                                thickness = 0.6.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
-                            )
-                        }
-                    }
+                    )
                 }
             }
         }
     }
-}
-
-@Composable
-private fun AddWalletCardRowHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-        color = MaterialTheme.colorScheme.onSurface
-    )
 }
 
 @Composable
@@ -740,106 +457,6 @@ private fun LiveWalletPreviewCard(
             .padding(horizontal = 20.dp)
             .cardTilt()
             .liquidTouch(WalletPassShape, pull = false)
-    )
-}
-
-@Composable
-private fun CategorySelectorChip(
-    label: String,
-    icon: ImageVector,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
-        },
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (isSelected) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
-            }
-        ),
-        modifier = modifier.height(ControlHeight).liquidTouch(RoundedCornerShape(14.dp))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(15.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 11.5.sp
-                ),
-                color = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun AddWalletSectionTitle(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 24.dp)
-    )
-}
-
-@Composable
-private fun AddWalletGroupCard(
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-    ) {
-        Column(content = content)
-    }
-}
-
-@Composable
-private fun AddWalletGroupDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        thickness = 0.8.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
     )
 }
 

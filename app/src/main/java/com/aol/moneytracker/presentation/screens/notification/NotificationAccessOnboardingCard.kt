@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.notification
 
+import com.aol.moneytracker.presentation.components.SmoothShape
 import com.aol.moneytracker.presentation.components.ControlHeight
 import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.compose.foundation.BorderStroke
@@ -68,11 +69,11 @@ fun NotificationAccessOnboardingCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = SmoothShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
         ),
         modifier = modifier
             .fillMaxWidth()

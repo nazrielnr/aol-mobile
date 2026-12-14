@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.activity
 
+import com.aol.moneytracker.presentation.components.SmoothShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,7 +67,7 @@ internal fun ActivityCalendar(
 ) {
     val weeks = (leadingSlots + days + 6) / 7
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = SmoothShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         modifier = modifier.fillMaxWidth()

@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.settings
 
+import com.aol.moneytracker.presentation.components.SmoothShape
 import com.aol.moneytracker.presentation.components.ControlHeight
 import androidx.compose.ui.graphics.RectangleShape
 import com.aol.moneytracker.presentation.components.liquidTouch
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -81,12 +83,16 @@ fun SettingsScreen(
     val currentLanguage by LanguageManager.currentLanguage.collectAsState()
     var isLanguageDialogOpen by remember { mutableStateOf(false) }
 
+    val listState = rememberLazyListState()
+
     UniversalSubScreenScaffold(
         title = stringResource(R.string.settings_title),
         onBackClick = onBackClick,
-        modifier = modifier
+        modifier = modifier,
+        isScrolledOverride = listState.canScrollBackward
     ) { contentPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding
         ) {
@@ -123,7 +129,7 @@ fun SettingsScreen(
     if (isLanguageDialogOpen) {
         AlertDialog(
             onDismissRequest = { isLanguageDialogOpen = false },
-            shape = RoundedCornerShape(24.dp),
+            shape = SmoothShape(24.dp),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = {
                 Column {
@@ -241,9 +247,9 @@ private fun SettingsGroupCard(
     content: @Composable () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = SmoothShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)

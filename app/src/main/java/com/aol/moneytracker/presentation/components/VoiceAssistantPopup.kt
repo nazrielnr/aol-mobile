@@ -57,6 +57,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -381,16 +383,23 @@ private fun TopVoiceWaveAndEqualizerOverlay(
     done: Boolean,
     onDoneShown: () -> Unit
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "topSingleVoiceWave")
-    val wavePhase = infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "singleWavePhase"
-    )
+    // How far the finished droplet has flown off; at 1 the panel is out of sight.
+    val lift = remember { Animatable(0f) }
+    val gone by remember { derivedStateOf { lift.value >= 1f } }
+    // Nothing waves once it is gone: the sheet above would pay for every frame of it.
+    val wavePhase: State<Float> = if (gone) {
+        remember { mutableFloatStateOf(0f) }
+    } else {
+        rememberInfiniteTransition(label = "topSingleVoiceWave").animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "singleWavePhase"
+        )
+    }
 
     // Flat while nothing is heard, then as tall as the voice.
     val waveIntensity = animateFloatAsState(
@@ -418,7 +427,6 @@ private fun TopVoiceWaveAndEqualizerOverlay(
     // Done: the panel gathers into a droplet, a tick is drawn in it, and it flies off upwards.
     val morph = remember { Animatable(0f) }
     val tick = remember { Animatable(0f) }
-    val lift = remember { Animatable(0f) }
     val finished by rememberUpdatedState(onDoneShown)
     LaunchedEffect(done) {
         // While closing, whatever is on screen just leaves as it is.
@@ -457,7 +465,7 @@ private fun TopVoiceWaveAndEqualizerOverlay(
         // One long wave across the top of the screen, its lower part liquid glass.
         val isDark = MoneyTrackerTheme.colors.isDark
         val palette = voiceColors(isDark)
-        VoiceGlassWave(
+        if (!gone) VoiceGlassWave(
             backdrop = backdrop,
             wave = { waveState() },
             surfaceTop = topSurfaceColor,

@@ -1,17 +1,15 @@
 package com.aol.moneytracker.presentation.components
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.aol.moneytracker.domain.model.TransactionType
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SegmentedTypeSwitch(
     selectedType: TransactionType,
@@ -19,18 +17,21 @@ fun SegmentedTypeSwitch(
     modifier: Modifier = Modifier
 ) {
     val types = listOf(TransactionType.EXPENSE, TransactionType.INCOME)
-    val selectedIndex = if (selectedType == TransactionType.EXPENSE) 0 else 1
+    val labels = types.map { stringResource(it.labelRes) }
 
-    SingleChoiceSegmentedButtonRow(
+    LiquidSwitcher(
+        descriptions = labels,
+        selectedIndex = types.indexOf(selectedType),
+        onSelect = { onTypeSelected(types[it]) },
+        surface = MaterialTheme.colorScheme.background,
+        height = 48.dp,
         modifier = modifier.fillMaxWidth()
-    ) {
-        types.forEachIndexed { index, type ->
-            SegmentedButton(
-                selected = index == selectedIndex,
-                onClick = { onTypeSelected(type) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = types.size),
-                label = { Text(stringResource(type.labelRes)) }
-            )
-        }
+    ) { index, color ->
+        Text(
+            text = labels[index],
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = color,
+            maxLines = 1
+        )
     }
 }

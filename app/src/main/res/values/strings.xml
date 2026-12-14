@@ -82,19 +82,13 @@
     <string name="cd_donut_chart">Donut Chart</string>
     <string name="stats_empty_expense">Expenses in this period will be broken down here.</string>
     <string name="stats_empty_income">Income in this period will be broken down here.</string>
-    <string name="stats_all_expenses">All Expenses</string>
-    <string name="stats_all_income">All Income</string>
     <string name="stats_total_expenses">Total Expenses</string>
     <string name="stats_total_income">Total Income</string>
 
     <!-- Add & Detail Transaction Bottom Sheets -->
     <string name="add_tx_title">Record Transaction</string>
     <string name="add_tx_amount_label">Amount</string>
-    <string name="add_tx_field_title_label">Title</string>
-    <string name="add_tx_field_title_placeholder_expense">e.g., Lunch, Fuel, Coffee</string>
-    <string name="add_tx_field_title_placeholder_income">e.g., Salary, Bonus, Freelance</string>
     <string name="add_tx_category_label">Category</string>
-    <string name="add_tx_note_label">Note</string>
     <string name="detail_label_category">Category</string>
     <string name="detail_label_payment_source">Fund Source</string>
     <string name="detail_label_timestamp">Transaction Time</string>
@@ -126,10 +120,6 @@
     <string name="action_clear">Clear</string>
     <string name="cd_search_transactions">Search Transactions</string>
     <string name="category_other_expense">Others</string>
-    <string name="stats_bar_top_expense_title">Top Expense Distribution</string>
-    <string name="stats_bar_top_income_title">Top Income Distribution</string>
-    <string name="stats_categories_count_format">%1$d Categories</string>
-    <string name="stats_percentage_of_total_format">%1$s%%</string>
     <string name="wallet_bca_name">Bank BCA</string>
     <string name="wallet_bca_number">•••• 8842</string>
     <string name="wallet_bca_type">Primary Account</string>
@@ -158,6 +148,7 @@
     <string name="voice_status_listening">Listening to your voice…</string>
     <string name="voice_action_edit_continue">Edit Details</string>
     <string name="voice_action_retry">Speak Again</string>
+    <string name="slide_confirm_hint">Slide right to save, left to edit</string>
 
     <!-- Receipt Camera Screen (Foto Struk AI OCR) -->
 
@@ -224,9 +215,8 @@
     <string name="add_tx_location_change">Change</string>
     <string name="add_tx_location_pick">Pick</string>
     <string name="add_tx_time_label">Time</string>
-    <string name="add_tx_note_placeholder">Optional</string>
+    <string name="add_tx_note_placeholder">Add a note</string>
     <string name="add_tx_edit_title">Edit Transaction</string>
-    <string name="add_tx_more_details">Add items, location or note</string>
     <string name="wallet_edit_title">Edit Account</string>
     <string name="wallet_name_optional">Name (optional)</string>
     <string name="wallet_custom_category_hint">Custom category</string>
@@ -275,7 +265,6 @@
     <string name="wallet_custom_option">Custom</string>
     <string name="filter_all_amount">All</string>
     <string name="wallet_note_optional">Note (optional)</string>
-    <string name="transfer_note_hint">e.g. Monthly savings</string>
     <string name="pick_account_from">Source account</string>
     <string name="date_today">Today</string>
     <string name="date_yesterday">Yesterday</string>
@@ -291,4 +280,23 @@
     <string name="empty_expense_title">No expenses yet</string>
     <string name="empty_income_title">No income yet</string>
     <string name="notifications_empty_hint">Recorded transactions will show up here.</string>
+    <string name="stats_by_category">By category</string>
+    <plurals name="stats_transaction_count">
+        <item quantity="one">%d transaction</item>
+        <item quantity="other">%d transactions</item>
+    </plurals>
+    <string name="add_tx_account_label">Account</string>
+    <string name="transfer_from_label">From</string>
+    <string name="transfer_to_label">To</string>
+    <string name="form_amount_expense">Amount spent</string>
+    <string name="form_amount_income">Amount received</string>
+    <string name="form_title_required">Title (required)</string>
+    <string name="form_becomes">Becomes %1$s</string>
+    <string name="form_need_amount">Enter an amount first</string>
+    <string name="form_need_title">Enter a title first</string>
+    <string name="form_need_balance">Not enough balance</string>
+    <string name="form_need_accounts">Pick two different accounts</string>
+    <string name="form_add_item">Add item</string>
+    <string name="form_add_location">Add location</string>
+    <string name="form_add_note">Add note</string>
 </resources>

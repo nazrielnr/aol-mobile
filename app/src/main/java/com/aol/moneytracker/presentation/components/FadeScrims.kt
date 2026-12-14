@@ -202,13 +202,11 @@ fun UniversalSubScreenScaffold(
 
     val isScrolled = isScrolledOverride ?: (scrolledDownPx > 4f)
 
-    // When IME keyboard is visible, bound the scrollable container's viewport strictly between
-    // TopAppBar and BottomBar+IME so Compose's BringIntoView never lets any TextField overlap
-    // with the TopAppBar, BottomBar, or Keyboard.
-    val containerTopPadding = if (isImeVisible) topBarTotalHeight else 0.dp
+    // When IME keyboard is visible, the viewport ends above the BottomBar+IME so Compose's
+    // BringIntoView never leaves a TextField behind them. The top stays open: content has to keep
+    // passing under the header for it to have something to blur.
     val containerBottomPadding = if (isImeVisible) effectiveBottomInset + bottomBarActionHeight else 0.dp
 
-    val contentTopPadding = if (isImeVisible) 6.dp else topBarTotalHeight
     val contentBottomPadding = if (isImeVisible) {
         20.dp
     } else if (bottomBar != null) {
@@ -225,19 +223,16 @@ fun UniversalSubScreenScaffold(
             .background(MaterialTheme.colorScheme.background)
             .nestedScroll(scrollTrackerConnection)
     ) {
-        // Layer 1: Screen Scrollable Content (strictly bounded when IME is active)
+        // Layer 1: Screen Scrollable Content (bounded at the bottom when IME is active)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(
-                    top = containerTopPadding,
-                    bottom = containerBottomPadding
-                )
+                .padding(bottom = containerBottomPadding)
                 .glassBackdrop(backdrop, MaterialTheme.colorScheme.background)
         ) {
             content(
                 PaddingValues(
-                    top = contentTopPadding,
+                    top = topBarTotalHeight,
                     bottom = contentBottomPadding
                 )
             )

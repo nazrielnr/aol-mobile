@@ -1,12 +1,11 @@
 package com.aol.moneytracker.presentation.screens.notification
 
+import com.aol.moneytracker.presentation.components.SmoothShape
 import com.aol.moneytracker.presentation.components.EmptyStateView
 import com.aol.moneytracker.presentation.components.ControlHeight
-import androidx.compose.ui.graphics.Color
 import com.aol.moneytracker.presentation.components.liquidTouch
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,22 +18,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -71,6 +68,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.aol.moneytracker.presentation.components.SheetButtons
+import com.aol.moneytracker.presentation.components.SheetColors
+import com.aol.moneytracker.presentation.components.SheetGroup
+import com.aol.moneytracker.presentation.components.SheetHero
+import com.aol.moneytracker.presentation.components.SheetRow
+import com.aol.moneytracker.presentation.components.LiquidButton
+import com.aol.moneytracker.presentation.components.FormIcon
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
 
 /**
  * Review queue for parsed notification candidates.
@@ -119,12 +125,16 @@ fun CandidateReviewScreen(
         }
     }
 
+    val listState = rememberLazyListState()
+
     UniversalSubScreenScaffold(
         title = stringResource(R.string.candidate_queue_title),
         onBackClick = onBackClick,
-        modifier = modifier
+        modifier = modifier,
+        isScrolledOverride = listState.canScrollBackward
     ) { contentPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 20.dp,
@@ -252,11 +262,11 @@ private fun CandidateCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = SmoothShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -479,307 +489,119 @@ private fun CandidateConfirmSheet(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.candidate_confirm_title),
         footer = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedButton(
-                    onClick = onDismiss,
+            SheetButtons(
+                LiquidButton(
+                    label = stringResource(R.string.action_cancel),
+                    icon = Icons.Default.Close,
+                    containerColor = SheetColors.card,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     enabled = !isSubmitting,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer),
-                    border = null,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(ControlHeight).liquidTouch(
-                            CircleShape,
-                            glass = if (!isSubmitting) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
-                        )
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_cancel),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                    )
-                }
-
-                Button(
-                    onClick = { selectedWalletId?.let(onConfirm) },
+                    onClick = onDismiss
+                ),
+                LiquidButton(
+                    label = stringResource(R.string.candidate_confirm_action),
+                    icon = Icons.Default.Check,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     enabled = selectedWalletId != null && !isSubmitting && candidate.isConfirmable,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = Color.Transparent,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                    ),
-                    modifier = Modifier
-                        .weight(1.35f)
-                        .height(ControlHeight).liquidTouch(
-                            CircleShape,
-                            glass = if (selectedWalletId != null && !isSubmitting && candidate.isConfirmable) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
-                        )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.candidate_confirm_action),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp
-                        )
-                    )
-                }
-            }
+                    prominent = true,
+                    onClick = { selectedWalletId?.let(onConfirm) }
+                )
+            )
         }
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FinLogoCircleBadge(idOrName = candidate.sourceKey, size = 34.dp)
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = candidate.sourceLabel ?: stringResource(R.string.candidate_source_unknown),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.5.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface
+        val amountColor = if (candidate.kind == CandidateKind.EXPENSE) {
+            MoneyTrackerTheme.colors.expense
+        } else if (candidate.amount != null) {
+            MoneyTrackerTheme.colors.income
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        SheetHero(
+            label = candidate.sourceLabel ?: stringResource(R.string.candidate_source_unknown),
+            amount = amountLabel(candidate),
+            amountColor = amountColor
+        )
+
+        val reference = candidate.reference
+        val description = candidate.description
+        val details = listOfNotNull(
+            stringResource(R.string.candidate_date_label) to
+                DateFormatter.formatFriendly(candidate.occurredAtMillis),
+            stringResource(R.string.candidate_category_label) to categoryName,
+            reference?.takeIf { it.isNotBlank() }?.let {
+                stringResource(R.string.candidate_reference_label) to it
+            },
+            description?.takeIf { it.isNotBlank() }?.let {
+                stringResource(R.string.candidate_description_label) to it
+            },
+            candidate.notificationPreview?.takeIf { it.isNotBlank() }?.let {
+                stringResource(R.string.candidate_preview_label) to it
+            },
+            stringResource(R.string.candidate_confidence_label) to
+                stringResource(confidenceLabelRes(candidate.confidence))
+        )
+        SheetGroup {
+            details.forEachIndexed { index, (label, value) ->
+                SheetRow(
+                    title = value,
+                    titleMaxLines = 4,
+                    subtitle = label,
+                    first = index == 0,
+                    last = index == details.lastIndex
                 )
-                Spacer(modifier = Modifier.weight(1f))
-                KindBadge(kind = candidate.kind)
             }
+        }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
+        if (candidate.kind == CandidateKind.TRANSFER || !candidate.isConfirmable) {
             Text(
-                text = amountLabel(candidate),
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 28.sp
-                ),
-                color = if (candidate.kind == CandidateKind.EXPENSE) {
-                    MoneyTrackerTheme.colors.expense
-                } else if (candidate.amount != null) {
-                    MoneyTrackerTheme.colors.income
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            DetailRow(
-                label = stringResource(R.string.candidate_source_label),
-                value = candidate.sourceLabel ?: candidate.sourceKey ?: "-"
-            )
-            DetailRow(
-                label = stringResource(R.string.candidate_date_label),
-                value = DateFormatter.formatFriendly(candidate.occurredAtMillis)
-            )
-            DetailRow(
-                label = stringResource(R.string.candidate_category_label),
-                value = categoryName
-            )
-            val reference = candidate.reference
-            if (!reference.isNullOrBlank()) {
-                DetailRow(
-                    label = stringResource(R.string.candidate_reference_label),
-                    value = reference
-                )
-            }
-            val description = candidate.description
-            if (!description.isNullOrBlank()) {
-                DetailRow(
-                    label = stringResource(R.string.candidate_description_label),
-                    value = description
-                )
-            }
-            DetailRow(
-                label = stringResource(R.string.candidate_confidence_label),
-                value = stringResource(confidenceLabelRes(candidate.confidence))
-            )
-
-            val preview = candidate.notificationPreview
-            if (!preview.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            text = stringResource(R.string.candidate_preview_label),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 10.5.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = preview,
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                text = stringResource(
+                    if (candidate.kind == CandidateKind.TRANSFER) {
+                        R.string.candidate_transfer_not_supported
+                    } else {
+                        R.string.candidate_not_confirmable
                     }
-                }
-            }
-
-            if (candidate.kind == CandidateKind.TRANSFER) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = stringResource(R.string.candidate_transfer_not_supported),
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
-                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.9f)
-                )
-            } else if (!candidate.isConfirmable) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = stringResource(R.string.candidate_not_confirmable),
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
-                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.9f)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            Text(
-                text = stringResource(R.string.candidate_wallet_label),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp
                 ),
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 8.dp)
             )
-            Spacer(modifier = Modifier.height(8.dp))
+        }
 
+        SheetGroup(label = stringResource(R.string.candidate_wallet_label)) {
             if (wallets.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.candidate_no_wallets),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                SheetRow(title = stringResource(R.string.candidate_no_wallets), titleMaxLines = 3)
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    wallets.forEach { walletWithBalance ->
-                        val wallet = walletWithBalance.wallet
-                        val isSelected = wallet.id == selectedWalletId
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            },
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                                }
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .liquidTouch(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    if (!isSubmitting) selectedWalletId = wallet.id
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                FinLogoCircleBadge(idOrName = wallet.providerKey, size = 26.dp)
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = resolveOfficialBankName(wallet.providerKey, wallet.customName),
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 12.5.sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                wallets.forEachIndexed { index, walletWithBalance ->
+                    val wallet = walletWithBalance.wallet
+                    SheetRow(
+                        title = resolveOfficialBankName(wallet.providerKey, wallet.customName),
+                        first = index == 0,
+                        last = index == wallets.lastIndex,
+                        selected = wallet.id == selectedWalletId,
+                        onClick = { if (!isSubmitting) selectedWalletId = wallet.id },
+                        leading = { FinLogoCircleBadge(idOrName = wallet.providerKey, size = 36.dp) }
+                    )
                 }
             }
-
-            if (candidate.isConfirmable) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = stringResource(R.string.candidate_wallet_help),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, lineHeight = 14.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            TextButton(
-                onClick = onReject,
-                enabled = !isSubmitting,
-                modifier = Modifier.align(Alignment.Start).liquidTouch(CircleShape)
-            ) {
-                Text(
-                    text = stringResource(R.string.candidate_reject),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp
-                    ),
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
         }
-    }
-}
 
-@Composable
-private fun DetailRow(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(96.dp)
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontWeight = FontWeight.Medium,
-                fontSize = 12.5.sp
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
-        )
+        if (candidate.isConfirmable) {
+            Text(
+                text = stringResource(R.string.candidate_wallet_help),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+        }
+
+        SheetGroup {
+            SheetRow(
+                title = stringResource(R.string.candidate_reject),
+                onClick = { if (!isSubmitting) onReject() },
+                leading = { FormIcon(Icons.Outlined.DeleteOutline, MaterialTheme.colorScheme.error) }
+            )
+        }
     }
 }
 

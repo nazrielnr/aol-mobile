@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 /** Width over height of a bank card. */
 const val WalletPassRatio = 1.586f
 
-val WalletPassShape = RoundedCornerShape(20.dp)
+val WalletPassShape = SmoothShape(20.dp)
 
 /** A fully folded card is only its logo, this wide, in the middle of a strip this tall. */
 val WalletPassFoldedLogo = 42.dp

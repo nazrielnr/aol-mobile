@@ -82,19 +82,13 @@
     <string name="cd_donut_chart">Grafik Donat</string>
     <string name="stats_empty_expense">Pengeluaran pada periode ini akan diringkas di sini.</string>
     <string name="stats_empty_income">Pemasukan pada periode ini akan diringkas di sini.</string>
-    <string name="stats_all_expenses">Semua Pengeluaran</string>
-    <string name="stats_all_income">Semua Pemasukan</string>
     <string name="stats_total_expenses">Total Pengeluaran</string>
     <string name="stats_total_income">Total Pemasukan</string>
 
     <!-- Add & Detail Transaction Bottom Sheets -->
     <string name="add_tx_title">Catat Transaksi</string>
     <string name="add_tx_amount_label">Nominal</string>
-    <string name="add_tx_field_title_label">Judul</string>
-    <string name="add_tx_field_title_placeholder_expense">cth: Makan Siang, Bensin, Kopi</string>
-    <string name="add_tx_field_title_placeholder_income">cth: Gaji, Bonus, Freelance</string>
     <string name="add_tx_category_label">Kategori</string>
-    <string name="add_tx_note_label">Catatan</string>
     <string name="detail_label_category">Kategori</string>
     <string name="detail_label_payment_source">Sumber Dana</string>
     <string name="detail_label_timestamp">Waktu Transaksi</string>
@@ -126,10 +120,6 @@
     <string name="action_clear">Bersihkan</string>
     <string name="cd_search_transactions">Cari Transaksi</string>
     <string name="category_other_expense">Lainnya</string>
-    <string name="stats_bar_top_expense_title">Distribusi Pengeluaran Terbesar</string>
-    <string name="stats_bar_top_income_title">Distribusi Pemasukan Terbesar</string>
-    <string name="stats_categories_count_format">%1$d Kategori</string>
-    <string name="stats_percentage_of_total_format">%1$s%%</string>
     <string name="wallet_bca_name">Bank BCA</string>
     <string name="wallet_bca_number">•••• 8842</string>
     <string name="wallet_bca_type">Rekening Utama</string>
@@ -158,6 +148,7 @@
     <string name="voice_status_listening">Mendengarkan suara Anda…</string>
     <string name="voice_action_edit_continue">Edit Rincian</string>
     <string name="voice_action_retry">Ucapkan Lagi</string>
+    <string name="slide_confirm_hint">Geser ke kanan untuk simpan, ke kiri untuk edit</string>
 
     <!-- Receipt Camera Screen (Foto Struk AI OCR) -->
 
@@ -224,9 +215,8 @@
     <string name="add_tx_location_change">Ubah</string>
     <string name="add_tx_location_pick">Pilih</string>
     <string name="add_tx_time_label">Waktu</string>
-    <string name="add_tx_note_placeholder">Opsional</string>
+    <string name="add_tx_note_placeholder">Tulis catatan</string>
     <string name="add_tx_edit_title">Edit Transaksi</string>
-    <string name="add_tx_more_details">Tambah item, lokasi, atau catatan</string>
     <string name="wallet_edit_title">Edit Akun</string>
     <string name="wallet_name_optional">Nama (opsional)</string>
     <string name="wallet_custom_category_hint">Kategori sendiri</string>
@@ -275,7 +265,6 @@
     <string name="wallet_custom_option">Kustom</string>
     <string name="filter_all_amount">Semua</string>
     <string name="wallet_note_optional">Catatan (opsional)</string>
-    <string name="transfer_note_hint">Contoh: Tabungan bulanan</string>
     <string name="pick_account_from">Rekening sumber</string>
     <string name="date_today">Hari ini</string>
     <string name="date_yesterday">Kemarin</string>
@@ -291,4 +280,23 @@
     <string name="empty_expense_title">Belum ada pengeluaran</string>
     <string name="empty_income_title">Belum ada pemasukan</string>
     <string name="notifications_empty_hint">Transaksi yang tercatat akan muncul di sini.</string>
+    <string name="stats_by_category">Per kategori</string>
+    <plurals name="stats_transaction_count">
+        <item quantity="one">%d transaksi</item>
+        <item quantity="other">%d transaksi</item>
+    </plurals>
+    <string name="add_tx_account_label">Rekening</string>
+    <string name="transfer_from_label">Dari</string>
+    <string name="transfer_to_label">Ke</string>
+    <string name="form_amount_expense">Nominal pengeluaran</string>
+    <string name="form_amount_income">Nominal pemasukan</string>
+    <string name="form_title_required">Judul (wajib)</string>
+    <string name="form_becomes">Jadi %1$s</string>
+    <string name="form_need_amount">Isi nominal dulu</string>
+    <string name="form_need_title">Isi judul dulu</string>
+    <string name="form_need_balance">Saldo tidak cukup</string>
+    <string name="form_need_accounts">Pilih dua rekening berbeda</string>
+    <string name="form_add_item">Tambah item</string>
+    <string name="form_add_location">Tambah lokasi</string>
+    <string name="form_add_note">Tambah catatan</string>
 </resources>

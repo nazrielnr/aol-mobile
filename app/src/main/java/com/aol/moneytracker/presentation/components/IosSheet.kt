@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -28,11 +29,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -78,6 +82,7 @@ internal fun IosSheet(
         )
     ) {
         val darkPage = containerColor.luminance() < 0.5f
+        val edge = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
         SheetWindow(darkPage)
 
         PredictiveBackHandler(enabled = dismissible) { events ->
@@ -141,6 +146,20 @@ internal fun IosSheet(
                         }
                         .clip(RoundedCornerShape(topStart = SheetCorner, topEnd = SheetCorner))
                         .background(containerColor)
+                        // The sheet has the page's colour, so a line round it sets it apart. It runs
+                        // on past the bottom, where the clip cuts it off.
+                        .drawWithContent {
+                            drawContent()
+                            val line = 0.5.dp.toPx()
+                            val corner = SheetCorner.toPx()
+                            drawRoundRect(
+                                color = edge,
+                                topLeft = Offset(line / 2f, line / 2f),
+                                size = Size(size.width - line, size.height + corner),
+                                cornerRadius = CornerRadius(corner - line / 2f),
+                                style = Stroke(line)
+                            )
+                        }
                         // Touches on the sheet must not reach the scrim behind it.
                         .pointerInput(Unit) { detectTapGestures { } }
                         .semantics {

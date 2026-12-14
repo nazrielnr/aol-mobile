@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -36,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +58,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class ReceiptFields(
     val merchant: String,
@@ -109,12 +114,20 @@ fun ReceiptCameraScreen(
             }
     }
 
+    val scope = rememberCoroutineScope()
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
-        if (uri != null) runCatching {
-            applyOcr(InputImage.fromFilePath(context, uri))
-        }.onFailure { errorMessage = "Gambar tidak dapat dibuka." }
+        if (uri != null) scope.launch {
+            isProcessing = true
+            // Opening the file decodes the whole picture, too slow for the main thread.
+            runCatching { withContext(Dispatchers.IO) { InputImage.fromFilePath(context, uri) } }
+                .onSuccess { applyOcr(it) }
+                .onFailure {
+                    isProcessing = false
+                    errorMessage = "Gambar tidak dapat dibuka."
+                }
+        }
     }
     val cameraLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicturePreview()
@@ -128,6 +141,7 @@ fun ReceiptCameraScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .systemBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -160,7 +174,11 @@ fun ReceiptCameraScreen(
                 Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
                 Text(" Galeri")
             }
-            Button(onClick = { cameraLauncher.launch(null) }, modifier = Modifier.weight(1f).height(ControlHeight).liquidTouch(CircleShape), enabled = !isProcessing) {
+            Button(onClick = {
+                // Some devices and emulators have no camera app at all.
+                runCatching { cameraLauncher.launch(null) }
+                    .onFailure { errorMessage = "Aplikasi kamera tidak tersedia. Pilih dari galeri." }
+            }, modifier = Modifier.weight(1f).height(ControlHeight).liquidTouch(CircleShape), enabled = !isProcessing) {
                 Icon(Icons.Default.CameraAlt, contentDescription = null)
                 Text(" Foto")
             }

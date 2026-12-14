@@ -179,7 +179,7 @@ private val MaxPullX = 14.dp
 private val MaxPullY = 12.dp
 
 /** Follows the finger closely at first, then resists more and more. */
-private fun rubber(distance: Float, limit: Float): Float =
+internal fun rubber(distance: Float, limit: Float): Float =
     distance.sign * limit * (1f - 1f / (abs(distance) * 0.45f / limit + 1f))
 
 /** Distance between the screen's end edge and the (+) button. */
@@ -981,7 +981,7 @@ private fun NavTabButton(
 }
 
 /** The selected tab's highlight when nothing touches it. */
-private fun DrawScope.drawRestingPill(rect: Rect, color: Color, alpha: Float) {
+internal fun DrawScope.drawRestingPill(rect: Rect, color: Color, alpha: Float) {
     val radius = CornerRadius(rect.height / 2f, rect.height / 2f)
     drawRoundRect(color = color.copy(alpha = color.alpha * alpha), topLeft = rect.topLeft, size = rect.size, cornerRadius = radius)
     drawRoundRect(

@@ -13,6 +13,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
+import kotlinx.coroutines.flow.MutableStateFlow
 
 data class CategoryStat(
     val categoryId: String,
@@ -33,19 +37,32 @@ class StatsViewModel(
     repository: TransactionRepository
 ) : ViewModel() {
 
+    /** The month being reported, or null for everything. */
+    private val period = MutableStateFlow<YearMonth?>(null)
+
+    fun setPeriod(month: YearMonth?) {
+        period.value = month
+    }
+
     val uiState: StateFlow<StatsUiState> = combine(
         repository.getAllTransactions(),
-        repository.getFinancialSummary()
-    ) { transactions, summary ->
-        val expenseStats = groupByCategory(
-            transactions.filter {
-                it.type == TransactionType.EXPENSE && !it.categoryId.equals("transfer", ignoreCase = true)
-            }
-        )
+        period
+    ) { all, month ->
+        val zone = ZoneId.systemDefault()
+        val transactions = all.filter {
+            !it.isTransfer && !it.categoryId.equals("transfer", ignoreCase = true) &&
+                (month == null || YearMonth.from(Instant.ofEpochMilli(it.dateMillis).atZone(zone)) == month)
+        }
+        val expenseStats = groupByCategory(transactions.filter { it.type == TransactionType.EXPENSE })
         val incomeStats = groupByCategory(transactions.filter { it.type == TransactionType.INCOME })
+        val expense = expenseStats.sumOf { it.totalAmount }
+        val income = incomeStats.sumOf { it.totalAmount }
 
         StatsUiState(
-            summary = summary,
+            summary = FinancialSummary(
+                totalIncome = income,
+                totalExpense = expense
+            ),
             expenseCategories = expenseStats,
             incomeCategories = incomeStats,
             isLoading = false

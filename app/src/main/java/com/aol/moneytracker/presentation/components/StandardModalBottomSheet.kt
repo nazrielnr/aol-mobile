@@ -1,11 +1,9 @@
 package com.aol.moneytracker.presentation.components
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -13,11 +11,8 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -26,22 +21,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,25 +47,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.aol.moneytracker.R
-import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * Global Modal Bottom Sheet defaults & state architecture ported from Amaya reference:
@@ -88,9 +72,9 @@ import kotlinx.coroutines.launch
  */
 object StandardModalSheetDefaults {
     val MaxHeight: Dp = 720.dp
-    val ContentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 66.dp, bottom = 28.dp)
-    val ContentWithFooterPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 66.dp, bottom = 96.dp)
-    val HeaderHorizontalPadding: Dp = 24.dp
+    val ContentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 90.dp, bottom = 28.dp)
+    val ContentWithFooterPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 90.dp, bottom = 96.dp)
+    val HeaderHorizontalPadding: Dp = 16.dp
     val HeaderTopPadding: Dp = 8.dp
     val HeaderBottomPadding: Dp = 20.dp
     val DragHandleTopPadding: Dp = 14.dp
@@ -100,7 +84,7 @@ object StandardModalSheetDefaults {
     val DragDismissVelocityThreshold: Dp = 125.dp
     const val DragDismissFraction: Float = 0.25f
     /** The header and the stretch below it over which scrolled content fades back in. */
-    val HeaderScrimHeight: Dp = 96.dp
+    val HeaderScrimHeight: Dp = 120.dp
     /** How far a full back gesture lowers the sheet, as a share of its height. */
     const val BackPeekFraction: Float = 0.2f
     /** How much narrower and shorter the sheet gets over a full back gesture. */
@@ -319,18 +303,15 @@ fun ModalTopBarButton(
     iconModifier: Modifier = Modifier,
     contentDescription: String? = null
 ) {
-    val isDark = MoneyTrackerTheme.colors.isDark
-    val orbColor = if (isDark) Color(0xFF202228).copy(alpha = 0.92f) else Color(0xFFFAFAFC).copy(alpha = 0.96f)
-    val borderColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
-
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = orbColor,
-        border = BorderStroke(0.7.dp, borderColor),
+        color = Color.Transparent,
         shadowElevation = 0.dp,
         tonalElevation = 0.dp,
-        modifier = modifier.size(ControlHeight).liquidTouch(CircleShape)
+        modifier = modifier
+            .size(ControlHeight)
+            .liquidTouch(CircleShape, glass = SheetColors.card.copy(alpha = 0.45f))
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -347,7 +328,7 @@ fun ModalTopBarButton(
 fun StandardModalBottomSheet(
     onDismissRequest: () -> Unit,
     title: String,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor: Color = SheetColors.container,
     showCloseButton: Boolean = true,
     dismissible: Boolean = true,
     scrollable: Boolean = true,
@@ -368,9 +349,8 @@ fun StandardModalBottomSheet(
     val modalBottomStickyFadeScrim = remember(containerColor) {
         Brush.verticalGradient(
             0.00f to Color.Transparent,
-            0.18f to containerColor.copy(alpha = 0.42f),
-            0.46f to containerColor.copy(alpha = 0.86f),
-            0.72f to containerColor.copy(alpha = 0.98f),
+            0.35f to containerColor.copy(alpha = 0.45f),
+            0.75f to containerColor.copy(alpha = 0.82f),
             1.00f to containerColor
         )
     }
@@ -423,25 +403,8 @@ fun StandardModalBottomSheet(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(dragModifier)
-                .padding(
-                    top = StandardModalSheetDefaults.DragHandleTopPadding,
-                    bottom = StandardModalSheetDefaults.DragHandleBottomPadding
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(StandardModalSheetDefaults.DragHandleWidth)
-                    .height(StandardModalSheetDefaults.DragHandleHeight)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = StandardModalSheetDefaults.MaxHeight)
+                // The handle sits over the content, so its strip counts into the height.
+                .heightIn(max = StandardModalSheetDefaults.MaxHeight + 24.dp)
                 .navigationBarsPadding()
                 .nestedScroll(sheetScrollTracker)
         ) {
@@ -452,6 +415,12 @@ fun StandardModalBottomSheet(
             }
 
             val backdrop = rememberGlassBackdrop()
+            val body: @Composable () -> Unit = {
+                // Content is what the glass samples, so it must not reach for a capture itself.
+                CompositionLocalProvider(LocalGlassBackdrop provides null) {
+                    StandardModalSheetScope(state).content()
+                }
+            }
             // What scrolls here is what the header and footer buttons see through their glass.
             Box(modifier = Modifier.glassBackdrop(backdrop, containerColor)) {
                 if (scrollable) {
@@ -461,9 +430,9 @@ fun StandardModalBottomSheet(
                             .blockBottomSheetBodyDrag()
                             .verticalScroll(scrollState)
                             .padding(effectiveContentPadding),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        StandardModalSheetScope(state).content()
+                        body()
                     }
                 } else {
                     Column(
@@ -471,7 +440,7 @@ fun StandardModalBottomSheet(
                             .fillMaxWidth()
                             .blockBottomSheetBodyDrag()
                     ) {
-                        StandardModalSheetScope(state).content()
+                        body()
                     }
                 }
             }
@@ -485,39 +454,67 @@ fun StandardModalBottomSheet(
                 backdrop = backdrop
             )
 
-            // Sticky Top Header
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .then(dragModifier)
-                    .padding(horizontal = StandardModalSheetDefaults.HeaderHorizontalPadding)
-                    .padding(
-                        top = StandardModalSheetDefaults.HeaderTopPadding,
-                        bottom = 10.dp
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    modifier = Modifier.align(Alignment.CenterStart),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Sticky Top Header: the title holds the middle, the close button sits at the end.
+            CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .then(dragModifier)
                 ) {
-                    StandardModalHeaderScope(state).actions()
-                }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (showCloseButton) {
-                    ModalTopBarButton(
-                        icon = Icons.Default.Close,
-                        onClick = state::dismiss,
-                        contentDescription = stringResource(R.string.action_close),
-                        modifier = Modifier.align(Alignment.CenterEnd)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                top = StandardModalSheetDefaults.DragHandleTopPadding,
+                                bottom = StandardModalSheetDefaults.DragHandleBottomPadding
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(StandardModalSheetDefaults.DragHandleWidth)
+                                .height(StandardModalSheetDefaults.DragHandleHeight)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = StandardModalSheetDefaults.HeaderHorizontalPadding)
+                            .padding(
+                                top = StandardModalSheetDefaults.HeaderTopPadding,
+                                bottom = 10.dp
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            modifier = Modifier.align(Alignment.CenterStart),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            StandardModalHeaderScope(state).actions()
+                        }
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            // Clear of the buttons on both sides, so it stays centred.
+                            modifier = Modifier.padding(horizontal = ControlHeight + 8.dp)
+                        )
+                        if (showCloseButton) {
+                            ModalTopBarButton(
+                                icon = Icons.Default.Close,
+                                onClick = state::dismiss,
+                                contentDescription = stringResource(R.string.action_close),
+                                modifier = Modifier.align(Alignment.CenterEnd)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -534,7 +531,7 @@ fun StandardModalBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
-                        .padding(horizontal = 24.dp, vertical = 16.dp)
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
                 ) {
                     CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
                         LiquidGlassGroup { StandardModalSheetScope(state).footer() }
@@ -553,61 +550,6 @@ fun StandardModalBottomSheet(
     }
 }
 
-/**
- * Reusable Trigger Row for selecting a Bank or E-Wallet (opens `FinInstitutionSelectorSheet`).
- * Only shown when category is `FinCategory.BANK` or `FinCategory.EWALLET` (hidden for `FinCategory.CASH`).
- */
-@Composable
-fun FinInstitutionSelectorTrigger(
-    selectedInstitution: FinInstitution,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-        ),
-        modifier = modifier.fillMaxWidth().liquidTouch(RoundedCornerShape(16.dp))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FinLogoCircleBadge(
-                idOrName = selectedInstitution.id,
-                size = 38.dp
-            )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = selectedInstitution.displayName,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
 
 /**
  * Bank / E-Wallet Selector Bottom Sheet built on Amaya's `ModelSelectorSheet` + `StandardModalBottomSheet`.
@@ -636,12 +578,6 @@ fun FinInstitutionSelectorSheet(
         FinCategory.CASH -> stringResource(R.string.pick_cash)
     }
 
-    val groupLabel = when (category) {
-        FinCategory.EWALLET -> "DOMPET DIGITAL POPULER"
-        FinCategory.BANK -> "BANK INDONESIA POPULER"
-        FinCategory.CASH -> "TUNAI"
-    }
-
     StandardModalBottomSheet(
         onDismissRequest = onDismiss,
         title = sheetTitle,
@@ -661,43 +597,23 @@ fun FinInstitutionSelectorSheet(
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = StandardModalSheetDefaults.ContentPadding,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             if (showSearch) {
                 item {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp),
-                        singleLine = true,
-                        leadingIcon = { Icon(Icons.Default.Search, null) },
-                        trailingIcon = {
-                            if (query.isNotBlank()) {
-                                IconButton(modifier = Modifier.liquidTouch(CircleShape), onClick = { query = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = null)
-                                }
-                            }
-                        },
-                        placeholder = {
-                            Text(
-                                if (category == FinCategory.EWALLET) stringResource(R.string.search_ewallet) else stringResource(R.string.search_bank)
-                            )
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    Box(modifier = Modifier.padding(bottom = 12.dp)) {
+                        ListTextRow(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = if (category == FinCategory.EWALLET) {
+                                stringResource(R.string.search_ewallet)
+                            } else {
+                                stringResource(R.string.search_bank)
+                            },
+                            icon = Icons.Default.Search
                         )
-                    )
+                    }
                 }
-            }
-
-            val groupTitle = when (category) {
-                FinCategory.EWALLET -> "Dompet Digital Populer"
-                FinCategory.BANK -> "Bank Indonesia Populer"
-                FinCategory.CASH -> "Tunai"
             }
 
             if (filtered.isEmpty()) {
@@ -709,99 +625,15 @@ fun FinInstitutionSelectorSheet(
                     )
                 }
             } else {
-                item(key = "header_$category") {
-                    Text(
-                        text = groupTitle,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp)
+                itemsIndexed(filtered, key = { _, inst -> inst.id }) { index, inst ->
+                    SheetRow(
+                        title = inst.displayName,
+                        first = index == 0,
+                        last = index == filtered.lastIndex,
+                        selected = inst.id == selectedInstitutionId,
+                        onClick = { closeWithSelection(inst) },
+                        leading = { FinLogoCircleBadge(idOrName = inst.id, size = 40.dp) }
                     )
-                }
-
-                item(key = "group_$category") {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(
-                            0.8.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column {
-                            filtered.forEachIndexed { index, inst ->
-                                val isActive = inst.id == selectedInstitutionId
-                                Surface(
-                                    modifier = Modifier.liquidTouch(RectangleShape, pull = false),
-                                    onClick = { closeWithSelection(inst) },
-                                    color = if (isActive) {
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                                    } else {
-                                        Color.Transparent
-                                    }
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        FinLogoCircleBadge(
-                                            idOrName = inst.id,
-                                            size = 36.dp
-                                        )
-
-                                        Spacer(modifier = Modifier.width(12.dp))
-
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = inst.displayName,
-                                                style = MaterialTheme.typography.bodyLarge.copy(
-                                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                                                    fontSize = 15.sp
-                                                ),
-                                                color = if (isActive) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurface
-                                                },
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-
-                                        if (isActive) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(MaterialTheme.colorScheme.primary),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                                    modifier = Modifier.size(15.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (index < filtered.lastIndex) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 14.dp),
-                                        thickness = 0.7.dp,
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }

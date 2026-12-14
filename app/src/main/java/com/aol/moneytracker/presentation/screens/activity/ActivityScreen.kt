@@ -1,8 +1,6 @@
 package com.aol.moneytracker.presentation.screens.activity
 
-import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.foundation.BorderStroke
 import com.aol.moneytracker.presentation.components.groupNudge
 import com.aol.moneytracker.presentation.components.HeaderHeight
 import com.aol.moneytracker.presentation.components.ControlHeight
@@ -32,7 +30,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -100,14 +97,12 @@ import com.aol.moneytracker.presentation.components.TopFadeScrim
 import com.aol.moneytracker.presentation.components.TransactionDetailBottomSheet
 import com.aol.moneytracker.presentation.screens.home.HomeViewModel
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
-import com.aol.moneytracker.util.CurrencyFormatter
 import com.aol.moneytracker.util.DateFormatter
 import com.aol.moneytracker.util.LanguageManager
 import java.util.Calendar
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollable
@@ -115,12 +110,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.compositeOver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.filter
+import com.aol.moneytracker.presentation.components.SummaryToggleCard
 
 private const val TailKey = "tail"
 
@@ -425,7 +419,7 @@ fun ActivityScreen(
                         .padding(horizontal = 20.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(ButtonGroupGap)
                 ) {
-                    ActivitySummaryCard(
+                    SummaryToggleCard(
                         title = stringResource(R.string.type_expense),
                         amount = totalExpense,
                         amountSize = amountSize,
@@ -437,7 +431,7 @@ fun ActivityScreen(
                         },
                         modifier = Modifier.weight(1f)
                     )
-                    ActivitySummaryCard(
+                    SummaryToggleCard(
                         title = stringResource(R.string.type_income),
                         amount = totalIncome,
                         amountSize = amountSize,
@@ -913,70 +907,6 @@ private fun AllDaysChip(onClick: () -> Unit, modifier: Modifier = Modifier) {
     )
 }
 
-/** Half of the income and expense pair, which also filters the list to its own type. */
-@Composable
-private fun ActivitySummaryCard(
-    title: String,
-    amount: Long,
-    amountSize: MutableFloatState,
-    accentColor: Color,
-    shape: Shape,
-    selected: Boolean?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    // null = no filter, false = the other half is the filter
-    val container by animateColorAsState(
-        targetValue = if (selected == true) {
-            accentColor.copy(alpha = 0.2f).compositeOver(MaterialTheme.colorScheme.surfaceContainerLow)
-        } else MaterialTheme.colorScheme.surfaceContainerLow,
-        label = "summary_container"
-    )
-    val content by animateFloatAsState(
-        targetValue = if (selected == false) 0.45f else 1f,
-        label = "summary_content"
-    )
-    Surface(
-        onClick = onClick,
-        shape = shape,
-        color = container,
-        border = BorderStroke(
-            1.dp,
-            if (selected == true) accentColor.copy(alpha = 0.7f)
-            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-        ),
-        modifier = modifier.liquidTouch(shape)
-    ) {
-        Column(
-            modifier = Modifier
-                .graphicsLayer { alpha = content }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            val value = CurrencyFormatter.formatRupiah(amount)
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = amountSize.floatValue.sp
-                ),
-                color = accentColor,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                onTextLayout = { if (it.hasVisualOverflow && amountSize.floatValue > 11f) amountSize.floatValue -= 0.5f }
-            )
-        }
-    }
-}
 
 private data class Quint<A, B, C, D, E>(
     val first: A,

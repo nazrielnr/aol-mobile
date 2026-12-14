@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.home
 
+import com.aol.moneytracker.presentation.components.SmoothShape
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.aol.moneytracker.presentation.components.HeaderHeight
 import com.aol.moneytracker.presentation.components.ControlHeight
@@ -408,8 +409,8 @@ fun HomeScreen(
                 targetValue = uiState.summary.balance,
                 masked = com.aol.moneytracker.util.BalanceVisibility.hidden,
                 isLoading = uiState.isLoading,
-                initialDelayMillis = 100L,
-                initialDurationMillis = 1400,
+                initialDelayMillis = 0L,
+                initialDurationMillis = InitialCountMillis,
                 style = MaterialTheme.typography.displayMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = if (uiState.summary.balance >= 100_000_000L) 30.sp else 34.sp,
@@ -725,11 +726,11 @@ fun BentoSummaryCards(
         // Income Bento Card
         Surface(
             modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(20.dp),
+            shape = SmoothShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
             border = BorderStroke(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
             )
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -774,8 +775,8 @@ fun BentoSummaryCards(
                 AnimatedRupiahText(
                     targetValue = summary.totalIncome,
                     isLoading = isLoading,
-                    initialDelayMillis = 160L,
-                    initialDurationMillis = 1400,
+                    initialDelayMillis = 40L,
+                    initialDurationMillis = InitialCountMillis,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
@@ -790,11 +791,11 @@ fun BentoSummaryCards(
         // Expenses Bento Card
         Surface(
             modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(20.dp),
+            shape = SmoothShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
             border = BorderStroke(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
             )
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -839,8 +840,8 @@ fun BentoSummaryCards(
                 AnimatedRupiahText(
                     targetValue = summary.totalExpense,
                     isLoading = isLoading,
-                    initialDelayMillis = 200L,
-                    initialDurationMillis = 1400,
+                    initialDelayMillis = 80L,
+                    initialDurationMillis = InitialCountMillis,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
@@ -909,12 +910,15 @@ private fun AnimatedRupiahText(
     }
 }
 
+/** Short: the figures are what the app is opened for, so they should not be long in arriving. */
+private const val InitialCountMillis = 600
+
 @Composable
 private fun rememberAnimatedAmount(
     targetValue: Long,
     isLoading: Boolean = false,
-    initialDelayMillis: Long = 100L,
-    initialDurationMillis: Int = 1400,
+    initialDelayMillis: Long = 0L,
+    initialDurationMillis: Int = InitialCountMillis,
     updateDurationMillis: Int = 850
 ): Long {
     var hasPlayedInitial by rememberSaveable { mutableStateOf(false) }

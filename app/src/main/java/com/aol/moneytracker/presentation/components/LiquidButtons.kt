@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -50,10 +51,13 @@ import androidx.compose.ui.unit.toIntSize
 
 class LiquidButton(
     val label: String,
-    val icon: ImageVector,
+    val icon: ImageVector?,
     val containerColor: Color,
     val contentColor: Color,
-    val onClick: () -> Unit
+    val onClick: () -> Unit,
+    val enabled: Boolean = true,
+    /** The main action keeps its colour nearly solid, so it stands out from the clear glass. */
+    val prominent: Boolean = false
 )
 
 /**
@@ -80,6 +84,8 @@ fun LiquidButtonRow(
     val current by rememberUpdatedState(buttons)
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val rim = Color.White.copy(alpha = if (isDark) 0.22f else 0.45f)
+    val disabledBody = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
+    val disabledContent = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
 
     val sideRoom = 4.dp
     val topRoom = 8.dp
@@ -122,7 +128,12 @@ fun LiquidButtonRow(
                             strongest = light
                             lit = rect.topLeft + (state?.finger ?: Offset.Zero)
                         }
-                        val body = if (captured == null) button.containerColor else button.containerColor.copy(alpha = 0.55f)
+                        val body = when {
+                            !button.enabled -> disabledBody
+                            button.prominent -> button.containerColor.copy(alpha = 0.88f)
+                            captured == null -> button.containerColor
+                            else -> button.containerColor.copy(alpha = 0.55f)
+                        }
                         val tint = lerp(body, Color.White.copy(alpha = body.alpha), 0.10f * light)
                         GlassShape(rect, rect.height / 2f, tint)
                     }
@@ -150,7 +161,8 @@ fun LiquidButtonRow(
                     .size(width, buttonHeight)
                     .semantics(mergeDescendants = true) {
                         role = Role.Button
-                        onClick { current[index].onClick(); true }
+                        if (!button.enabled) disabled()
+                        onClick { current[index].let { if (it.enabled) it.onClick() }; true }
                     }
                     .liquidGestures(states[index], scope, pull = true)
                     .pointerInput(index) {
@@ -159,7 +171,7 @@ fun LiquidButtonRow(
                             val up = waitForUpOrCancellation()
                             if (up != null) {
                                 up.consume()
-                                current[index].onClick()
+                                current[index].let { if (it.enabled) it.onClick() }
                             }
                         }
                     },
@@ -173,19 +185,22 @@ fun LiquidButtonRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = button.icon,
-                        contentDescription = null,
-                        tint = button.contentColor,
-                        modifier = Modifier.size(17.dp)
-                    )
+                    val content = if (button.enabled) button.contentColor else disabledContent
+                    if (button.icon != null) {
+                        Icon(
+                            imageVector = button.icon,
+                            contentDescription = null,
+                            tint = content,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                     Text(
                         text = button.label,
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp
                         ),
-                        color = button.contentColor,
+                        color = content,
                         maxLines = 1
                     )
                 }

@@ -70,10 +70,13 @@ internal fun Modifier.progressiveBlur(backdrop: GlassBackdrop): Modifier {
                 // sheet slides, and this box may first appear long after the backdrop was placed.
                 val source = backdrop.coordinates
                 val own = coordinates
+                // Read on every path: coordinates are not state, so without this the drawing would
+                // keep the old offset when the content moves.
+                val moved = backdrop.position - position
                 val shift = if (source?.isAttached == true && own?.isAttached == true) {
                     own.localPositionOf(source, Offset.Zero)
                 } else {
-                    backdrop.position - position
+                    moved
                 }
                 layer.record(size = area) {
                     translate(shift.x, shift.y) { drawLayer(backdrop.layer) }
