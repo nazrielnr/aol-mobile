@@ -71,7 +71,7 @@ object NotificationAmountParser {
         "bayar"
     )
 
-    private val BALANCE_WORDS = listOf("saldo", "sisa")
+    private val BALANCE_WORDS = listOf("saldo", "sisa", "balance")
 
     fun extract(text: String?): AmountParseResult {
         if (text.isNullOrBlank()) return AmountParseResult.Missing

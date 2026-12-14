@@ -32,7 +32,9 @@ data class NotificationParserProfile(
     val sourceKeys: Set<String>,
     val extraExpenseSignals: List<String> = emptyList(),
     val extraIncomeSignals: List<String> = emptyList(),
-    val extraTopUpIncomeSignals: List<String> = emptyList()
+    val extraTopUpIncomeSignals: List<String> = emptyList(),
+    /** Treat a confirmed transaction with no direction cue as money going out. */
+    val unknownTransactionIsOutflow: Boolean = false
 )
 
 /**
@@ -67,12 +69,16 @@ class KeywordNotificationParser(
             return NotificationParseResult.Ignored(IgnoreReason.NON_FINANCIAL)
         }
 
-        val direction = NotificationTextAnalyzer.detectDirection(
+        val detected = NotificationTextAnalyzer.detectDirection(
             text = text,
             extraExpenseSignals = profile.extraExpenseSignals,
             extraIncomeSignals = profile.extraIncomeSignals,
             extraTopUpIncomeSignals = profile.extraTopUpIncomeSignals
         )
+        val inferredOutflow = detected == ParsedDirection.UNKNOWN &&
+            profile.unknownTransactionIsOutflow &&
+            NotificationTextAnalyzer.isCompletedTransaction(text)
+        val direction = if (inferredOutflow) ParsedDirection.EXPENSE else detected
 
         val amountResult = NotificationAmountParser.extract(text)
         val amount = when (amountResult.status) {
@@ -107,6 +113,7 @@ class KeywordNotificationParser(
         val description = NotificationTextAnalyzer.extractDescription(text, direction)
         val confidence = when {
             kind == CandidateKind.UNKNOWN -> ParseConfidence.LOW
+            inferredOutflow -> ParseConfidence.LOW
             description != null -> ParseConfidence.HIGH
             else -> ParseConfidence.MEDIUM
         }

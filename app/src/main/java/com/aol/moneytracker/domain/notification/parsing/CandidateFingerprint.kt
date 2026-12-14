@@ -11,17 +11,16 @@ import java.util.Locale
  * Rules:
  * - when the notification exposes a transaction reference, the reference is the
  *   identity, so reposts with a different timestamp still collapse;
- * - without a reference, the posting time is bucketed to five minutes. This
- *   catches progress/updated reposts of one notification without merging two
- *   genuinely separate transactions that happen to share an amount and merchant
- *   at different times.
+ * - without a reference, the exact event time is part of the identity. A
+ *   five-minute bucket used to stand in for it, but it merged two real
+ *   payments of the same amount to the same person a few minutes apart (the
+ *   second one was silently dropped). Reposts with a shifted time are folded
+ *   by `CandidateReconciler` instead, which sees the pending original.
  *
  * The digest never contains raw notification text; only a normalised merchant
  * token is included in the hashed material.
  */
 object CandidateFingerprint {
-
-    const val TIME_BUCKET_MILLIS = 5L * 60L * 1000L
 
     fun compute(
         sourceKey: String?,
@@ -45,7 +44,7 @@ object CandidateFingerprint {
             append(normalizedReference)
             if (normalizedReference.isEmpty()) {
                 append('|')
-                append(occurredAtMillis / TIME_BUCKET_MILLIS)
+                append(occurredAtMillis)
             }
         }
 

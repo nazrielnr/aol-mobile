@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,7 +88,8 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 @Composable
 fun CandidateReviewScreen(
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialCandidateId: Long? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -108,6 +110,17 @@ fun CandidateReviewScreen(
     var sheetCandidate by remember { mutableStateOf<TransactionCandidate?>(null) }
     var isSubmitting by remember { mutableStateOf(false) }
 
+    // Opened from the confirmation notification: show that candidate's sheet once.
+    var initialHandled by remember { mutableStateOf(initialCandidateId == null) }
+    LaunchedEffect(pending, initialCandidateId) {
+        if (!initialHandled) {
+            pending.firstOrNull { it.id == initialCandidateId }?.let {
+                sheetCandidate = it
+                initialHandled = true
+            }
+        }
+    }
+
     val rejectCandidate: (TransactionCandidate) -> Unit = { candidate ->
         val targetApp = app
         if (targetApp != null) {
@@ -116,6 +129,7 @@ fun CandidateReviewScreen(
                     runCatching { targetApp.transactionCandidateRepository.reject(candidate.id) }
                         .getOrDefault(false)
                 }
+                com.aol.moneytracker.notification.CandidateNotifier.cancel(context, candidate.id)
                 if (rejected) {
                     Toast.makeText(context, R.string.candidate_rejected, Toast.LENGTH_SHORT).show()
                 } else {
@@ -203,6 +217,7 @@ fun CandidateReviewScreen(
 
                     isSubmitting = false
                     sheetCandidate = null
+                    com.aol.moneytracker.notification.CandidateNotifier.cancel(context, selected.id)
 
                     val message = when (result) {
                         is CandidateConfirmationResult.Confirmed -> R.string.candidate_confirmed

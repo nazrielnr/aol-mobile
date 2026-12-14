@@ -11,6 +11,7 @@ import com.aol.moneytracker.domain.repository.NotificationCaptureRepository
 import com.aol.moneytracker.domain.repository.TransactionCandidateRepository
 import com.aol.moneytracker.domain.repository.TransactionRepository
 import com.aol.moneytracker.domain.repository.WalletRepository
+import com.aol.moneytracker.notification.CandidateNotifier
 import com.aol.moneytracker.notification.NotificationAccessManager
 import com.aol.moneytracker.notification.NotificationCapturePreferences
 import com.aol.moneytracker.presentation.screens.wallet.WalletStateHolder
@@ -31,6 +32,7 @@ class MoneyTrackerApp : Application() {
         com.aol.moneytracker.util.BalanceVisibility.init(this)
         NotificationCapturePreferences.init(this)
         NotificationAccessManager.refresh(this)
+        CandidateNotifier.ensureChannel(this)
         // Read in the background, ahead of the first screen.
         WalletStateHolder.ensureInitialized(this)
     }
@@ -68,7 +70,12 @@ class MoneyTrackerApp : Application() {
         NotificationIngestUseCase(
             captureRepository = capturedNotificationRepository,
             candidateRepository = transactionCandidateRepository,
-            walletRepository = walletRepository
+            walletRepository = walletRepository,
+            eventListener = candidateNotifier
         )
+    }
+
+    val candidateNotifier: CandidateNotifier by lazy {
+        CandidateNotifier(app = this, scope = applicationScope)
     }
 }

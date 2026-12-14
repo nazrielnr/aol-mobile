@@ -350,4 +350,27 @@
     <string name="subs_pay_last">Terakhir dicatat %1$s.</string>
     <string name="subs_pay_confirm">Catat</string>
     <string name="subs_due_on">Jatuh tempo %1$s</string>
+    <string name="candidate_channel_name">Konfirmasi pembayaran</string>
+    <string name="candidate_channel_description">Menanyakan apakah pembayaran yang terbaca dari notifikasi bank dan e-wallet benar terjadi</string>
+    <string name="candidate_notify_expense_title">Kamu bayar %1$s?</string>
+    <string name="candidate_notify_income_title">Kamu terima %1$s?</string>
+    <string name="candidate_notify_body_source">Dari %1$s</string>
+    <string name="candidate_notify_body_flow">%1$s &gt; %2$s</string>
+    <string name="candidate_notify_maybe_transfer">Mungkin transfer ke akun %1$s milikmu sendiri. Tolak jika begitu.</string>
+    <string name="candidate_notify_wallet">Akan dicatat di %1$s</string>
+    <string name="candidate_notify_choose_wallet">Ketuk Konfirmasi untuk memilih dompet</string>
+    <string name="candidate_action_confirm">Konfirmasi</string>
+    <string name="candidate_action_decline">Tolak</string>
+    <string name="candidate_action_edit">Edit</string>
+    <string name="candidate_notify_recorded">Tercatat: %1$s</string>
+    <string name="candidate_notify_transfer_title">Transfer %1$s antar dompetmu?</string>
+    <string name="candidate_notify_transfer_body">%1$s → %2$s</string>
+    <string name="candidate_notify_own_transfer_out_title">Transfer %1$s ke %2$s milikmu?</string>
+    <string name="candidate_notify_own_transfer_in_title">Transfer %1$s dari %2$s milikmu?</string>
+    <string name="candidate_notify_no_wallet_yet">Belum ada dompet %1$s. Catat transfer akan membuatnya.</string>
+    <string name="candidate_action_record_transfer">Catat transfer</string>
+    <string name="candidate_action_as_expense">Pengeluaran</string>
+    <string name="candidate_action_as_income">Pemasukan</string>
+    <string name="candidate_fee_title">Biaya admin transfer</string>
+    <string name="candidate_notify_fee_line">Termasuk biaya admin %1$s</string>
 </resources>

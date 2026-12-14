@@ -169,8 +169,20 @@ class NotificationTransactionParsingTest {
     }
 
     @Test
-    fun `amount without direction stays unknown and cannot be confirmed`() {
+    fun `bank confirmation without direction is a low confidence outflow`() {
+        // Banks word incoming money as received; a bare "transaksi berhasil" is a debit.
         val result = parsed("Transaksi berhasil Rp 25.000")
+
+        assertEquals(CandidateKind.EXPENSE, result.kind)
+        assertEquals(ParseConfidence.LOW, result.confidence)
+        assertTrue(result.isConfirmable())
+    }
+
+    @Test
+    fun `amount without direction from an unknown source stays unknown`() {
+        val result = NotificationParserRegistry.parse(notification("Transaksi berhasil Rp 25.000", sourceKey = "other"))
+        assertTrue(result is NotificationParseResult.Parsed)
+        result as NotificationParseResult.Parsed
 
         assertEquals(CandidateKind.UNKNOWN, result.kind)
         assertEquals(ParseConfidence.LOW, result.confidence)

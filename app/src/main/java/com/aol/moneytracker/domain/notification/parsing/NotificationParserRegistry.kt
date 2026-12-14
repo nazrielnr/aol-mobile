@@ -19,6 +19,7 @@ object NotificationParserRegistry {
 
     private val bankSources = setOf(
         "bca",
+        "blu",
         "mandiri",
         "bri",
         "bni",
@@ -27,13 +28,17 @@ object NotificationParserRegistry {
         "permata",
         "jago",
         "seabank",
-        "jenius"
+        "krom",
+        "jenius",
+        "bnc",
+        "allo"
     )
 
     private val eWalletSources = setOf(
         "gopay",
         "dana",
         "shopeepay",
+        "shopee",
         "linkaja",
         "astrapay"
     )
@@ -56,13 +61,29 @@ object NotificationParserRegistry {
             extraExpenseSignals = listOf(
                 "transaksi debit",
                 "pendebetan",
-                "biaya transaksi"
+                "biaya transaksi",
+                "transaksi e-wallet",
+                "transaksi qris",
+                "transaksi kartu",
+                "transaksi bi-fast",
+                "transaksi bifast",
+                "transfer keluar",
+                "dana keluar",
+                "uang keluar",
+                "mutasi debit",
+                "berhasil transfer",
+                "berhasil bayar"
             ),
             extraIncomeSignals = listOf(
                 "transaksi kredit",
+                "mutasi kredit",
                 "setoran",
                 "bunga tabungan"
-            )
+            ),
+            // A bank "Transaksi ... sebesar Rp... telah berhasil" with no other
+            // direction cue is an outgoing debit: incoming money is always
+            // worded as received ("dana masuk", "menerima").
+            unknownTransactionIsOutflow = true
         )
     )
 
@@ -73,12 +94,20 @@ object NotificationParserRegistry {
             extraExpenseSignals = listOf(
                 "kamu bayar",
                 "anda bayar",
-                "transaksi debit"
+                "kamu udah bayar",
+                "berhasil bayar",
+                "transaksi debit",
+                "bayar pakai",
+                "bayar di",
+                "bayar ke"
             ),
             extraIncomeSignals = listOf(
                 "kamu dapat",
-                "cashback masuk"
-            )
+                "kamu dapet",
+                "cashback masuk",
+                "udah masuk ke saldo"
+            ),
+            unknownTransactionIsOutflow = true
         )
     )
 

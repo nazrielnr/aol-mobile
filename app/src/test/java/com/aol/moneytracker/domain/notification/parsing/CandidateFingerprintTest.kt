@@ -51,19 +51,16 @@ class CandidateFingerprintTest {
     }
 
     @Test
-    fun `reposts without reference collapse inside the same bucket`() {
-        val first = compute(occurredAtMillis = baseTime)
-        val updated = compute(occurredAtMillis = baseTime - 60_000L)
-
-        assertEquals(first, updated)
+    fun `reposts without reference at the same event time collapse`() {
+        assertEquals(compute(occurredAtMillis = baseTime), compute(occurredAtMillis = baseTime))
     }
 
     @Test
-    fun `transactions in different buckets stay distinct`() {
+    fun `same payment repeated minutes later stays distinct`() {
+        // Seen on a device: two GoPay -> KROM Rp1.000 transfers at 19:50:09 and
+        // 19:54:45 fell in one five-minute bucket and the second was dropped.
         val first = compute(occurredAtMillis = baseTime)
-        val later = compute(
-            occurredAtMillis = baseTime + CandidateFingerprint.TIME_BUCKET_MILLIS
-        )
+        val later = compute(occurredAtMillis = baseTime + 4 * 60_000L + 36_000L)
 
         assertNotEquals(first, later)
     }

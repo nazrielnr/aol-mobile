@@ -48,4 +48,35 @@ interface TransactionCandidateDao {
 
     @Query("SELECT COUNT(*) FROM transaction_candidates WHERE status = 'PENDING'")
     suspend fun countPending(): Int
+
+    @Query(
+        "SELECT * FROM transaction_candidates WHERE status = 'PENDING' AND amount = :amount " +
+            "AND occurredAtMillis >= :sinceMillis AND id != :excludeId"
+    )
+    suspend fun findRecentPendingWithAmount(
+        amount: Long,
+        sinceMillis: Long,
+        excludeId: Long
+    ): List<TransactionCandidateEntity>
+
+    @Query(
+        "SELECT * FROM transaction_candidates WHERE status = 'PENDING' " +
+            "AND amount BETWEEN :minAmount AND :maxAmount " +
+            "AND occurredAtMillis >= :sinceMillis AND id != :excludeId"
+    )
+    suspend fun findRecentPendingInAmountRange(
+        minAmount: Long,
+        maxAmount: Long,
+        sinceMillis: Long,
+        excludeId: Long
+    ): List<TransactionCandidateEntity>
+
+    @Query("UPDATE transaction_candidates SET kind = :kind WHERE id = :id AND status = 'PENDING'")
+    suspend fun updateKindIfPending(id: Long, kind: String): Int
+
+    @Query(
+        "UPDATE transaction_candidates SET status = 'CONFIRMED', decidedAtMillis = :decidedAtMillis, " +
+            "transactionId = :transactionId WHERE id = :id AND status = 'PENDING'"
+    )
+    suspend fun markConfirmedWithTransaction(id: Long, transactionId: Long, decidedAtMillis: Long): Int
 }

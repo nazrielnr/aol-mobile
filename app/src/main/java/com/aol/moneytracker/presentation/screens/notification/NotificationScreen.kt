@@ -269,6 +269,10 @@ fun NotificationScreen(
     val app = remember(context) { context.applicationContext as? MoneyTrackerApp }
     val hasAccess by NotificationAccessManager.hasAccess.collectAsState()
     val captureEnabled by NotificationCapturePreferences.enabled.collectAsState()
+    // Payment confirmations are notifications; Android 13+ needs the user's OK to show them.
+    val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
     val capturedCount by remember(app) {
         app?.capturedNotificationRepository?.observeCount() ?: flowOf(0)
     }.collectAsState(initial = 0)
@@ -334,6 +338,12 @@ fun NotificationScreen(
                     },
                     onToggleCapture = { enabled ->
                         NotificationCapturePreferences.setEnabled(context, enabled)
+                        if (enabled &&
+                            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                            !com.aol.moneytracker.notification.CandidateNotifier.canPost(context)
+                        ) {
+                            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        }
                     },
                     onClearCaptured = {
                         val target = app
