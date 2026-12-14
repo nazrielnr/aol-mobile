@@ -373,4 +373,26 @@
     <string name="candidate_action_as_income">Income</string>
     <string name="candidate_fee_title">Transfer admin fee</string>
     <string name="candidate_notify_fee_line">Includes a %1$s admin fee</string>
+    <string name="intro_headline_1">Track</string>
+    <string name="intro_headline_2">spending</string>
+    <string-array name="intro_rolling">
+        <item>without fuss</item>
+        <item>every day</item>
+        <item>in seconds</item>
+        <item>on your phone</item>
+    </string-array>
+    <string name="intro_body">Add a transaction, check every account\'s balance, and see what\'s left of this month\'s budget.</string>
+    <string name="intro_start">Get started</string>
+    <string name="intro_loading">Getting ready…</string>
+    <string name="intro_swipe">Swipe up</string>
+    <string name="intro_continue">Continue</string>
+    <string name="intro_local">Everything stays on this phone.</string>
+    <string name="intro_sample_coffee">Iced latte</string>
+    <string name="intro_sample_salary">Salary</string>
+    <string name="intro_sample_fuel">Fuel</string>
+    <string name="intro_sample_transfer">Transfer</string>
+    <string name="intro_sample_groceries">Groceries</string>
+    <string name="intro_sample_month">December</string>
+    <string name="intro_sample_budget">Food &amp; drink</string>
+    <string name="intro_sample_week">This week</string>
 </resources>

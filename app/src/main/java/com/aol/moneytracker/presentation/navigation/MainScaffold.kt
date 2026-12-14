@@ -121,7 +121,9 @@ fun MainScaffold(
     homeViewModel: HomeViewModel,
     statsViewModel: StatsViewModel,
     isDarkMode: Boolean = false,
-    onDarkModeChange: (Boolean) -> Unit = {}
+    onDarkModeChange: (Boolean) -> Unit = {},
+    // False while the app's opening plays: the other tabs are built after it, not during it.
+    preloadOthers: Boolean = true
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -220,7 +222,8 @@ fun MainScaffold(
             // The other tabs are built one at a time after the first frame, so opening the app does
             // not stall on all four at once and switching tabs later is still instant.
             var preloadedPages by remember { mutableIntStateOf(0) }
-            LaunchedEffect(Unit) {
+            LaunchedEffect(preloadOthers) {
+                if (!preloadOthers) return@LaunchedEffect
                 while (preloadedPages < 3) {
                     withFrameNanos {}
                     withFrameNanos {}

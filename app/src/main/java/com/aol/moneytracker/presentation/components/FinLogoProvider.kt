@@ -733,66 +733,61 @@ object SvgIconExtractor {
  */
 object FinLogoMapping {
 
-    private val popularBankOrder = listOf(
-        "bca",
-        "mandiri",
-        "bri",
-        "bni",
-        "bsi",
-        "jago",
-        "seabank",
-        "blu-bca",
-        "cimb-niaga",
-        "permata",
-        "jenius",
-        "bnc",
-        "ocbc-nisp",
-        "danamon",
-        "btn",
-        "maybank",
-        "allo",
-        "mega",
-        "muamalat"
+    // The institutions offered, in the order they are offered, with their names and logos as
+    // idn-finlogos 2.5.1 gives them (the "-app" logo where there is one). Kept here rather than read
+    // from the library: its catalogue of every institution is one very large class, whose first use
+    // holds up a debug build for about a second, and would hold up Home while it loads. The library
+    // is still asked about any name not here (see resolveInstitution).
+    private fun popular(category: FinCategory, vararg rows: Pair<String, String>) =
+        rows.mapIndexed { rank, (slug, name) ->
+            val logo = if (slug in appLogoSlugs) "$slug-app" else slug
+            FinInstitution(slug, name, category, "idn-finlogos/$logo.svg", true, rank)
+        }
+
+    private val appLogoSlugs = setOf("jago", "jenius")
+
+    val banks: List<FinInstitution> = popular(
+        FinCategory.BANK,
+        "bca" to "BCA",
+        "mandiri" to "Mandiri",
+        "bri" to "BRI",
+        "bni" to "BNI",
+        "bsi" to "BSI",
+        "jago" to "Jago",
+        "seabank" to "SeaBank",
+        "blu-bca" to "blu by BCA",
+        "cimb-niaga" to "CIMB Niaga",
+        "permata" to "Permata Bank",
+        "jenius" to "Jenius",
+        "bnc" to "BNC",
+        "ocbc-nisp" to "OCBC NISP",
+        "danamon" to "Danamon",
+        "btn" to "BTN",
+        "maybank" to "Maybank",
+        "allo" to "Allo",
+        "mega" to "Mega",
+        "muamalat" to "Bank Muamalat"
     )
 
-    private val popularEWalletOrder = listOf(
-        "gopay",
-        "ovo",
-        "dana",
-        "shopee-pay",
-        "linkaja",
-        "astra-pay"
+    val eWallets: List<FinInstitution> = popular(
+        FinCategory.EWALLET,
+        "gopay" to "GoPay",
+        "ovo" to "OVO",
+        "dana" to "DANA",
+        "shopee-pay" to "Shopee Pay",
+        "linkaja" to "LinkAja",
+        "astra-pay" to "Astra Pay"
     )
-
-    val banks: List<FinInstitution> by lazy {
-        buildCategoryList(
-            category = FinCategory.BANK,
-            rawList = runCatching { IdnFinLogos.byCategory("bank-logo") }.getOrDefault(emptyList()),
-            popularSlugs = popularBankOrder
-        )
-    }
-
-    val eWallets: List<FinInstitution> by lazy {
-        buildCategoryList(
-            category = FinCategory.EWALLET,
-            rawList = runCatching { IdnFinLogos.byCategory("e-wallet") }.getOrDefault(emptyList()),
-            popularSlugs = popularEWalletOrder
-        )
-    }
 
     /** Prepaid tap cards, in the order they are offered. */
-    val eMoney: List<FinInstitution> by lazy {
-        listOf(
-            "mandiri-e-money" to "Mandiri e-money",
-            "bca-flazz" to "BCA Flazz",
-            "bri-brizzi" to "BRI Brizzi",
-            "bni-tapcash" to "BNI TapCash",
-            "jakcard" to "JakCard"
-        ).mapIndexedNotNull { rank, (slug, name) ->
-            val meta = runCatching { IdnFinLogos.get(slug) }.getOrNull() ?: return@mapIndexedNotNull null
-            FinInstitution(slug, name, FinCategory.EMONEY, meta.assetPath, true, rank)
-        }
-    }
+    val eMoney: List<FinInstitution> = popular(
+        FinCategory.EMONEY,
+        "mandiri-e-money" to "Mandiri e-money",
+        "bca-flazz" to "BCA Flazz",
+        "bri-brizzi" to "BRI Brizzi",
+        "bni-tapcash" to "BNI TapCash",
+        "jakcard" to "JakCard"
+    )
 
     val cashInstitution = FinInstitution(
         id = "cash",
@@ -803,34 +798,11 @@ object FinLogoMapping {
         popularRank = 0
     )
 
-    val allInstitutions: List<FinInstitution> by lazy {
-        banks + eWallets + eMoney + listOf(cashInstitution)
-    }
+    val allInstitutions: List<FinInstitution> = banks + eWallets + eMoney + listOf(cashInstitution)
 
     private fun resolvePreferredAssetPath(meta: LogoMeta): String {
         val appVariant = runCatching { IdnFinLogos.get("${meta.slug}-app") }.getOrNull()
         return appVariant?.assetPath ?: meta.assetPath
-    }
-
-    private fun buildCategoryList(
-        category: FinCategory,
-        rawList: List<LogoMeta>,
-        popularSlugs: List<String>
-    ): List<FinInstitution> {
-        return rawList
-            .filter { meta -> meta.slug in popularSlugs }
-            .map { meta ->
-                val popIdx = popularSlugs.indexOf(meta.slug)
-                FinInstitution(
-                    id = meta.slug,
-                    displayName = formatUniversalName(meta),
-                    category = category,
-                    assetPath = resolvePreferredAssetPath(meta),
-                    isPopular = true,
-                    popularRank = popIdx
-                )
-            }
-            .sortedBy { it.popularRank }
     }
 
     private fun formatUniversalName(meta: LogoMeta): String {

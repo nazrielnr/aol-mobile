@@ -373,4 +373,26 @@
     <string name="candidate_action_as_income">Pemasukan</string>
     <string name="candidate_fee_title">Biaya admin transfer</string>
     <string name="candidate_notify_fee_line">Termasuk biaya admin %1$s</string>
+    <string name="intro_headline_1">Catat</string>
+    <string name="intro_headline_2">pengeluaran</string>
+    <string-array name="intro_rolling">
+        <item>tanpa ribet</item>
+        <item>tiap hari</item>
+        <item>lebih cepat</item>
+        <item>dari HP-mu</item>
+    </string-array>
+    <string name="intro_body">Masukkan transaksi, pantau saldo tiap rekening, dan lihat sisa anggaran bulan ini.</string>
+    <string name="intro_start">Mulai</string>
+    <string name="intro_loading">Menyiapkan…</string>
+    <string name="intro_swipe">Geser ke atas</string>
+    <string name="intro_continue">Lanjut</string>
+    <string name="intro_local">Semua data tersimpan di HP ini.</string>
+    <string name="intro_sample_coffee">Kopi susu</string>
+    <string name="intro_sample_salary">Gaji</string>
+    <string name="intro_sample_fuel">Bensin</string>
+    <string name="intro_sample_transfer">Transfer</string>
+    <string name="intro_sample_groceries">Belanja bulanan</string>
+    <string name="intro_sample_month">Desember</string>
+    <string name="intro_sample_budget">Makan &amp; minum</string>
+    <string name="intro_sample_week">Minggu ini</string>
 </resources>
