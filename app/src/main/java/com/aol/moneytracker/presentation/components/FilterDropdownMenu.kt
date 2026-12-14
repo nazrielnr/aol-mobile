@@ -69,7 +69,6 @@ fun FilterDropdownMenu(
         triggerContentSpacing = 2.dp,
         menuAlignment = Alignment.TopEnd,
         menuWidth = 175.dp,
-        popupOffsetY = 36.dp,
         modifier = modifier
     )
 }

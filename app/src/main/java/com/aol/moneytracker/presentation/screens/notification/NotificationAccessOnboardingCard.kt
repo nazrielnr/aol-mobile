@@ -1,5 +1,8 @@
 package com.aol.moneytracker.presentation.screens.notification
 
+import com.aol.moneytracker.presentation.components.SmoothShape
+import com.aol.moneytracker.presentation.components.ControlHeight
+import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,11 +69,11 @@ fun NotificationAccessOnboardingCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = SmoothShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -114,26 +117,6 @@ fun NotificationAccessOnboardingCard(
                     modifier = Modifier.weight(1f)
                 )
 
-                Surface(
-                    shape = CircleShape,
-                    color = statusColor.copy(alpha = 0.12f)
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (hasAccess) {
-                                R.string.notification_access_status_active
-                            } else {
-                                R.string.notification_access_status_inactive
-                            }
-                        ),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp
-                        ),
-                        color = statusColor,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                    )
-                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -147,85 +130,53 @@ fun NotificationAccessOnboardingCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            if (hasAccess) {
+                Spacer(modifier = Modifier.height(12.dp))
 
-            Text(
-                text = stringResource(R.string.notification_access_privacy_note),
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 11.5.sp,
-                    lineHeight = 16.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
-            )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.notification_access_capture_switch_title),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.5.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(R.string.notification_access_capture_switch_subtitle),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
-            if (!hasAccess) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.notification_access_inactive_hint),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        lineHeight = 16.sp
-                    ),
-                    color = statusColor
-                )
-            }
+                    Spacer(modifier = Modifier.width(10.dp))
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.notification_access_capture_switch_title),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.5.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.notification_access_capture_switch_subtitle),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Switch(
+                        checked = captureEnabled,
+                        onCheckedChange = onToggleCapture,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                        )
                     )
                 }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Switch(
-                    checked = captureEnabled,
-                    onCheckedChange = onToggleCapture,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                    )
-                )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            if (hasAccess || pendingCandidateCount > 0) {
+                Spacer(modifier = Modifier.height(10.dp))
 
-            Text(
-                text = if (capturedCount > 0) {
-                    stringResource(R.string.notification_access_captured_count, capturedCount)
-                } else {
-                    stringResource(R.string.notification_access_captured_count_zero)
-                },
-                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            ReviewQueueRow(
-                pendingCount = pendingCandidateCount,
-                onClick = onOpenReviewQueue
-            )
+                ReviewQueueRow(
+                    pendingCount = pendingCandidateCount,
+                    onClick = onOpenReviewQueue
+                )
+            }
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -242,7 +193,7 @@ fun NotificationAccessOnboardingCard(
                             1.dp,
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                         ),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).height(ControlHeight).liquidTouch(CircleShape)
                     ) {
                         Text(
                             text = stringResource(R.string.notification_access_manage_settings),
@@ -261,7 +212,7 @@ fun NotificationAccessOnboardingCard(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).height(ControlHeight).liquidTouch(CircleShape)
                     ) {
                         Text(
                             text = stringResource(R.string.notification_access_open_settings),
@@ -276,6 +227,7 @@ fun NotificationAccessOnboardingCard(
 
                 if (capturedCount > 0) {
                     TextButton(
+                        modifier = Modifier.liquidTouch(CircleShape),
                         onClick = onClearCaptured,
                         shape = CircleShape
                     ) {
@@ -316,6 +268,7 @@ private fun ReviewQueueRow(
         ),
         modifier = Modifier
             .fillMaxWidth()
+            .liquidTouch(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
     ) {
         Row(

@@ -3,7 +3,11 @@
 
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- AI voice parsing (Gemini) needs the network; receipts/transactions still stay local. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Asks the user to confirm payments read from banking / e-wallet notifications. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".MoneyTrackerApp"
@@ -37,6 +41,13 @@
         <!-- Dedicated Add Wallet Activity for native Android Cross-Activity Predictive Back -->
         <activity
             android:name=".AddWalletActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MoneyTracker"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Dedicated Subscriptions Activity for native Android Cross-Activity Predictive Back -->
+        <activity
+            android:name=".SubscriptionsActivity"
             android:exported="false"
             android:theme="@style/Theme.MoneyTracker"
             android:windowSoftInputMode="adjustResize" />
@@ -91,6 +102,11 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- Confirm / Decline buttons on the payment confirmation notification -->
+        <receiver
+            android:name=".notification.CandidateActionReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

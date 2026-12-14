@@ -1,8 +1,8 @@
 package com.aol.moneytracker.presentation.components
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -48,10 +48,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aol.moneytracker.R
 
 /**
  * Global Top Fade Gradient Scrim for edge-to-edge scrolling.
+ * - Given a [backdrop], what scrolls beneath is progressively blurred under a lighter tint
+ *   (Android 13 and up; older versions keep the solid fade).
  * - Hidden (`alpha = 0f`) at initial rest position (`isScrolled = false`) so top content is completely untouched.
  * - Smoothly fades in (`alpha = 1f`) as soon as scrolling begins (`isScrolled = true`), keeping the status bar
  *   and TopBar solid while feathering out seamlessly below the TopBar so scrolled content melts into the header.
@@ -61,7 +64,8 @@ fun TopFadeScrim(
     modifier: Modifier = Modifier,
     height: Dp = 112.dp,
     isScrolled: Boolean = true,
-    color: Color = MaterialTheme.colorScheme.background
+    color: Color = MaterialTheme.colorScheme.background,
+    backdrop: GlassBackdrop? = null
 ) {
     val fadeAlpha by animateFloatAsState(
         targetValue = if (isScrolled) 1f else 0f,
@@ -70,8 +74,18 @@ fun TopFadeScrim(
     )
 
     if (fadeAlpha > 0.005f) {
-        val brush = remember(color) {
-            Brush.verticalGradient(
+        val blurred = backdrop != null && SupportsProgressiveBlur
+        val brush = remember(color, blurred) {
+            // The blur already hides what is underneath, so the tint over it can be far thinner.
+            if (blurred) Brush.verticalGradient(
+                0.00f to color.copy(alpha = 0.86f),
+                0.30f to color.copy(alpha = 0.78f),
+                0.50f to color.copy(alpha = 0.60f),
+                0.66f to color.copy(alpha = 0.38f),
+                0.80f to color.copy(alpha = 0.18f),
+                0.91f to color.copy(alpha = 0.05f),
+                1.00f to Color.Transparent
+            ) else Brush.verticalGradient(
                 0.00f to color.copy(alpha = 1.00f),
                 0.35f to color.copy(alpha = 0.99f),
                 0.48f to color.copy(alpha = 0.95f),
@@ -89,6 +103,13 @@ fun TopFadeScrim(
                 .fillMaxWidth()
                 .height(height)
                 .graphicsLayer { alpha = fadeAlpha }
+                .then(
+                    if (backdrop != null && SupportsProgressiveBlur) {
+                        Modifier.progressiveBlur(backdrop)
+                    } else {
+                        Modifier
+                    }
+                )
                 .background(brush = brush)
         )
     }
@@ -149,7 +170,7 @@ fun UniversalSubScreenScaffold(
 
     // Top bar occupies statusBarHeight + 64.dp; TopFadeScrim extends 48.dp below the TopAppBar
     // so when scrolled, the TopAppBar and content below it blend seamlessly without a hard cutoff.
-    val topBarTotalHeight = statusBarHeight + 62.dp
+    val topBarTotalHeight = statusBarHeight + HeaderHeight + 8.dp
     val topScrimHeight = statusBarHeight + 112.dp
     val bottomBarActionHeight = if (bottomBar != null) 74.dp else 0.dp
 
@@ -181,13 +202,11 @@ fun UniversalSubScreenScaffold(
 
     val isScrolled = isScrolledOverride ?: (scrolledDownPx > 4f)
 
-    // When IME keyboard is visible, bound the scrollable container's viewport strictly between
-    // TopAppBar and BottomBar+IME so Compose's BringIntoView never lets any TextField overlap
-    // with the TopAppBar, BottomBar, or Keyboard.
-    val containerTopPadding = if (isImeVisible) topBarTotalHeight else 0.dp
+    // When IME keyboard is visible, the viewport ends above the BottomBar+IME so Compose's
+    // BringIntoView never leaves a TextField behind them. The top stays open: content has to keep
+    // passing under the header for it to have something to blur.
     val containerBottomPadding = if (isImeVisible) effectiveBottomInset + bottomBarActionHeight else 0.dp
 
-    val contentTopPadding = if (isImeVisible) 6.dp else topBarTotalHeight
     val contentBottomPadding = if (isImeVisible) {
         20.dp
     } else if (bottomBar != null) {
@@ -196,24 +215,24 @@ fun UniversalSubScreenScaffold(
         navigationBarHeight + 48.dp
     }
 
+    val backdrop = rememberGlassBackdrop()
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .nestedScroll(scrollTrackerConnection)
     ) {
-        // Layer 1: Screen Scrollable Content (strictly bounded when IME is active)
+        // Layer 1: Screen Scrollable Content (bounded at the bottom when IME is active)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(
-                    top = containerTopPadding,
-                    bottom = containerBottomPadding
-                )
+                .padding(bottom = containerBottomPadding)
+                .glassBackdrop(backdrop, MaterialTheme.colorScheme.background)
         ) {
             content(
                 PaddingValues(
-                    top = contentTopPadding,
+                    top = topBarTotalHeight,
                     bottom = contentBottomPadding
                 )
             )
@@ -225,20 +244,26 @@ fun UniversalSubScreenScaffold(
                 .fillMaxWidth()
                 .align(Alignment.TopCenter),
             height = topScrimHeight,
-            isScrolled = isScrolled
+            isScrolled = isScrolled,
+            backdrop = backdrop
         )
 
         TopAppBar(
             title = {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 23.sp
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(start = 10.dp)
                 )
             },
             navigationIcon = {
-                UniversalBackButton(onClick = onBackClick)
+                CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+                    UniversalBackButton(onClick = onBackClick)
+                }
             },
             actions = actions,
             colors = TopAppBarDefaults.topAppBarColors(
@@ -260,7 +285,11 @@ fun UniversalSubScreenScaffold(
                     .align(Alignment.BottomCenter),
                 height = effectiveBottomInset + 88.dp
             )
-            bottomBar(effectiveBottomInset)
+            CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+                LiquidGlassGroup(Modifier.align(Alignment.BottomCenter)) {
+                    bottomBar(effectiveBottomInset)
+                }
+            }
         }
     }
 }
@@ -273,12 +302,14 @@ fun UniversalBackButton(
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f),
-        border = BorderStroke(
-            width = 0.8.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-        ),
-        modifier = modifier.size(38.dp)
+        color = Color.Transparent,
+        border = null,
+        modifier = modifier
+            .size(ControlHeight)
+            .liquidTouch(
+                CircleShape,
+                glass = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
+            )
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(

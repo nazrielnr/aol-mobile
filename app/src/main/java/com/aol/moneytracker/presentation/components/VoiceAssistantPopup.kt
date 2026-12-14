@@ -1,6 +1,14 @@
 package com.aol.moneytracker.presentation.components
 
 import android.Manifest
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.Animatable
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -12,10 +20,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -47,6 +57,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +75,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -102,6 +118,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun VoiceAssistantPopupOverlay(
     visible: Boolean,
+    backdrop: GlassBackdrop? = null,
     onDismiss: () -> Unit,
     onConfirmVoiceResult: (com.aol.moneytracker.domain.model.Transaction, Boolean) -> Unit
 ) {
@@ -110,14 +127,16 @@ fun VoiceAssistantPopupOverlay(
     val currentLang by LanguageManager.currentLanguage.collectAsState()
 
     var spokenText by remember { mutableStateOf("") }
-    var isListening by remember { mutableStateOf(false) }
-    var isSpeaking by remember { mutableStateOf(false) }
+    // How loud the voice is above the room, 0 to 1, and how loud the room itself is (in the recognizer's dB).
     var voiceAmplitude by remember { mutableFloatStateOf(0f) }
+    var noiseFloor by remember { mutableFloatStateOf(QuietRoomDb) }
     var simJob by remember { mutableStateOf<Job?>(null) }
     var sessionCounter by remember { mutableIntStateOf(0) }
 
     // Final parsed transaction ready for the Bottom Confirmation Modal
     var finalParsedResult by remember { mutableStateOf<ParsedVoiceTransaction?>(null) }
+    // The sheet waits until the panel has finished its "done" motion.
+    var sheetReady by remember { mutableStateOf(false) }
 
     val speechRecognizer = remember {
         if (SpeechRecognizer.isRecognitionAvailable(context)) {
@@ -155,8 +174,7 @@ fun VoiceAssistantPopupOverlay(
     val beginSession: () -> Unit = {
         spokenText = ""
         finalParsedResult = null
-        isListening = false
-        isSpeaking = false
+        sheetReady = false
         voiceAmplitude = 0f
         if (hasAudioPermission) {
             startRealSpeechRecognition()
@@ -174,21 +192,23 @@ fun VoiceAssistantPopupOverlay(
 
     DisposableEffect(speechRecognizer) {
         val listener = object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {
-                isListening = true
-            }
+            override fun onReadyForSpeech(params: Bundle?) {}
 
             override fun onBeginningOfSpeech() {
                 simJob?.cancel()
-                isListening = true
-                isSpeaking = true
             }
 
             override fun onRmsChanged(rmsdB: Float) {
                 if (simJob?.isActive != true) {
-                    val normalized = ((rmsdB + 2f) / 10f).coerceIn(0f, 1f)
-                    voiceAmplitude = normalized
-                    isSpeaking = normalized > 0.14f
+                    // The floor drops at once to a quieter room and only creeps up under a steady din.
+                    noiseFloor = if (rmsdB < noiseFloor) {
+                        rmsdB
+                    } else {
+                        (noiseFloor + (rmsdB - noiseFloor) * 0.01f).coerceAtMost(LoudestRoomDb)
+                    }
+                    val level = ((rmsdB - noiseFloor - NoiseMarginDb) / VoiceRangeDb).coerceIn(0f, 1f)
+                    // Rise with the voice but settle slowly, so the water does not tremble with every syllable.
+                    voiceAmplitude += (level - voiceAmplitude) * if (level > voiceAmplitude) 0.4f else 0.12f
                 }
             }
 
@@ -196,14 +216,13 @@ fun VoiceAssistantPopupOverlay(
 
             override fun onEndOfSpeech() {
                 if (simJob?.isActive != true) {
-                    isSpeaking = false
-                    isListening = false
                     voiceAmplitude = 0f
                 }
             }
 
             override fun onError(error: Int) {
-                // Wait for real speech recognition results.
+                // Wait for real speech recognition results, on calm water.
+                voiceAmplitude = 0f
             }
 
             override fun onResults(results: Bundle?) {
@@ -212,8 +231,6 @@ fun VoiceAssistantPopupOverlay(
                 if (best.isNotBlank()) {
                     simJob?.cancel()
                     spokenText = best
-                    isSpeaking = false
-                    isListening = false
                     voiceAmplitude = 0f
                     // AI parse first (natural phrasing, spoken numbers); the regex
                     // parser takes over whenever the AI route is unavailable.
@@ -232,7 +249,6 @@ fun VoiceAssistantPopupOverlay(
                 if (partial.isNotBlank()) {
                     simJob?.cancel()
                     spokenText = partial
-                    isSpeaking = true
                 }
             }
 
@@ -259,11 +275,10 @@ fun VoiceAssistantPopupOverlay(
             }
         } else {
             simJob?.cancel()
-            isListening = false
-            isSpeaking = false
             voiceAmplitude = 0f
             spokenText = ""
             finalParsedResult = null
+            sheetReady = false
             runCatching { speechRecognizer?.stopListening() }
         }
     }
@@ -276,11 +291,21 @@ fun VoiceAssistantPopupOverlay(
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)),
-        exit = fadeOut(animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)),
+        // Long enough for the panel to flow back up before it is gone.
+        exit = fadeOut(animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing)),
         modifier = Modifier
             .fillMaxSize()
             .zIndex(28f)
     ) {
+        // 0 while the panel is tucked above the screen, 1 once it has poured all the way down.
+        val pour = transition.animateFloat(
+            transitionSpec = {
+                if (targetState == EnterExitState.Visible) spring(dampingRatio = 0.86f, stiffness = 170f)
+                else tween(durationMillis = 320, easing = FastOutSlowInEasing)
+            },
+            label = "voicePanelPour"
+        ) { if (it == EnterExitState.Visible) 1f else 0f }
+
         Box(modifier = Modifier.fillMaxSize()) {
             // Subtle backdrop scrim (tap anywhere outside to dismiss)
             Box(
@@ -305,17 +330,20 @@ fun VoiceAssistantPopupOverlay(
                     .align(Alignment.TopCenter)
             ) {
                 TopVoiceWaveAndEqualizerOverlay(
+                    backdrop = backdrop,
+                    pour = { pour.value },
                     spokenText = spokenText,
                     voiceAmplitude = voiceAmplitude,
-                    isListening = isListening,
-                    isSpeaking = isSpeaking
+                    open = visible,
+                    done = finalParsedResult != null,
+                    onDoneShown = { sheetReady = true }
                 )
             }
 
             // ====================================================================
             // 2. BOTTOM MODAL CONFIRMATION (Uses the unified TransactionDetailBottomSheet component)
             // ====================================================================
-            finalParsedResult?.let { parsed ->
+            finalParsedResult?.takeIf { sheetReady }?.let { parsed ->
                 val encodedNote = remember(parsed, spokenText) {
                     val plain = if (spokenText.isNotBlank()) "Input suara: \"$spokenText\"" else ""
                     TransactionRichMetaCodec.encode(emptyList(), null, plain)
@@ -354,31 +382,38 @@ fun VoiceAssistantPopupOverlay(
  */
 @Composable
 private fun TopVoiceWaveAndEqualizerOverlay(
+    backdrop: GlassBackdrop?,
+    pour: () -> Float,
     spokenText: String,
     voiceAmplitude: Float,
-    isListening: Boolean,
-    isSpeaking: Boolean
+    open: Boolean,
+    done: Boolean,
+    onDoneShown: () -> Unit
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "topSingleVoiceWave")
-    val wavePhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "singleWavePhase"
-    )
+    // How far the finished droplet has flown off; at 1 the panel is out of sight.
+    val lift = remember { Animatable(0f) }
+    val gone by remember { derivedStateOf { lift.value >= 1f } }
+    // Nothing waves once it is gone: the sheet above would pay for every frame of it.
+    val wavePhase: State<Float> = if (gone) {
+        remember { mutableFloatStateOf(0f) }
+    } else {
+        rememberInfiniteTransition(label = "topSingleVoiceWave").animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "singleWavePhase"
+        )
+    }
 
-    val waveIntensity by animateFloatAsState(
-        targetValue = when {
-            isSpeaking -> (0.50f + voiceAmplitude * 0.50f).coerceIn(0.50f, 1f)
-            isListening -> 0.25f
-            else -> 0.15f
-        },
+    // Flat while nothing is heard, then as tall as the voice.
+    val waveIntensity = animateFloatAsState(
+        targetValue = 0.15f + 0.85f * voiceAmplitude,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMedium
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessLow
         ),
         label = "singleWaveIntensity"
     )
@@ -386,6 +421,45 @@ private fun TopVoiceWaveAndEqualizerOverlay(
     val topSurfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val bottomSurfaceColor = MaterialTheme.colorScheme.surfaceContainer
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
+
+    // The panel reaches further down as the words take more lines.
+    val density = LocalDensity.current
+    var wordsHeight by remember { mutableStateOf(0.dp) }
+    val rest = animateDpAsState(
+        targetValue = maxOf(VoiceWaveRest, wordsHeight + 100.dp),
+        animationSpec = spring(dampingRatio = 1f, stiffness = 220f),
+        label = "voicePanelRest"
+    )
+
+    // Done: the panel gathers into a droplet, a tick is drawn in it, and it flies off upwards.
+    val morph = remember { Animatable(0f) }
+    val tick = remember { Animatable(0f) }
+    val finished by rememberUpdatedState(onDoneShown)
+    LaunchedEffect(done) {
+        // While closing, whatever is on screen just leaves as it is.
+        if (!open) return@LaunchedEffect
+        if (done) {
+            launch { morph.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 340f)) }
+            delay(210)
+            tick.animateTo(1f, tween(durationMillis = 150, easing = FastOutSlowInEasing))
+            delay(200)
+            lift.animateTo(1f, tween(durationMillis = 200, easing = FastOutLinearInEasing))
+            finished()
+        } else {
+            tick.snapTo(0f)
+            launch { lift.animateTo(0f, tween(durationMillis = 260)) }
+            morph.animateTo(0f, spring(dampingRatio = 1f, stiffness = 170f))
+        }
+    }
+    val dropY = WindowInsets.statusBars.getTop(density) + with(density) { 76.dp.toPx() }
+    fun waveState() = VoiceWaveState(
+        phase = wavePhase.value,
+        intensity = waveIntensity.value,
+        rest = rest.value * pour(),
+        morph = morph.value,
+        lift = lift.value,
+        dropY = dropY
+    )
 
     Box(
         modifier = Modifier
@@ -395,63 +469,85 @@ private fun TopVoiceWaveAndEqualizerOverlay(
                 indication = null
             ) { /* Consume taps on top overlay */ }
     ) {
-        // Single Long Material Wave extending down across the Top Hero section (~365.dp)
-        Canvas(
+        // One long wave across the top of the screen, its lower part liquid glass.
+        val isDark = MoneyTrackerTheme.colors.isDark
+        val palette = voiceColors(isDark)
+        if (!gone) VoiceGlassWave(
+            backdrop = backdrop,
+            wave = { waveState() },
+            surfaceTop = topSurfaceColor,
+            surfaceBottom = bottomSurfaceColor,
+            ribbon = listOf(palette[0], palette[2], palette[3], palette[4], palette[5]),
+            isDark = isDark,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(365.dp)
-        ) {
+                // Read while measuring, so the growth does not recompose.
+                .layout { measurable, constraints ->
+                    val height = (rest.value * pour().coerceAtLeast(1f) + VoiceWaveRoom).roundToPx()
+                    val placeable = measurable.measure(
+                        constraints.copy(minHeight = height, maxHeight = height)
+                    )
+                    layout(placeable.width, height) { placeable.place(0, 0) }
+                }
+        ) { state ->
+            // Without the glass shader: the same wave, solid.
             val w = size.width
-            val h = size.height
-
+            val baseY = state.rest.toPx()
+            val maxAmp = VoiceWaveSwing.toPx() * state.intensity
+            val freq = 1.3f * (2f * PI.toFloat() / w)
             val fillPath = Path()
             val crestPath = Path()
-
-            // Position the single wave's bottom edge around 82% of the 365.dp height (~300.dp)
-            // with crests reaching down to ~345.dp (right at "Keuangan Anda")
-            val baseY = h * 0.82f
-            val maxAmp = 28.dp.toPx() * waveIntensity
-            val freq = 2.2f * (2f * PI.toFloat() / w)
-
             fillPath.moveTo(0f, 0f)
             fillPath.lineTo(0f, baseY)
-
             val steps = 80
-            val dx = w / steps
             for (i in 0..steps) {
-                val x = i * dx
+                val x = i * w / steps
                 val y = baseY + (
-                    0.70f * sin(x * freq + wavePhase) +
-                        0.30f * cos(x * freq * 1.85f - wavePhase * 1.2f)
+                    0.70f * sin(x * freq + state.phase) +
+                        0.30f * cos(x * freq * 1.85f - state.phase)
                     ) * maxAmp
                 fillPath.lineTo(x, y)
-                if (i == 0) {
-                    crestPath.moveTo(x, y)
-                } else {
-                    crestPath.lineTo(x, y)
-                }
+                if (i == 0) crestPath.moveTo(x, y) else crestPath.lineTo(x, y)
             }
-
             fillPath.lineTo(w, 0f)
             fillPath.close()
-
-            // 1. Standard Material 3 surface gradient fill (solid so underlying Home text never bleeds through)
-            drawPath(
-                path = fillPath,
-                brush = Brush.verticalGradient(
-                    0.00f to topSurfaceColor,
-                    1.00f to bottomSurfaceColor
-                )
-            )
-
-            // 2. Clean Material 3 outline border along the bottom wave curve
+            if (state.morph > 0f) {
+                // Gathered: a plain disc stands in for the glass droplet.
+                val radius = VoiceDropRadius.toPx()
+                val centre = Offset(w / 2f, state.dropY - voiceDropRise(state))
+                drawCircle(topSurfaceColor, radius, centre, alpha = state.morph.coerceIn(0f, 1f) * (1f - state.lift))
+                return@VoiceGlassWave
+            }
+            drawPath(fillPath, Brush.verticalGradient(listOf(topSurfaceColor, bottomSurfaceColor)))
             drawPath(
                 path = crestPath,
                 color = outlineColor.copy(alpha = 0.55f),
-                style = Stroke(
-                    width = 1.4.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
+                style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+
+        val tickColor = MaterialTheme.colorScheme.onSurface
+        val tickPath = remember { Path() }
+        val tickPart = remember { Path() }
+        val measure = remember { PathMeasure() }
+        Canvas(Modifier.matchParentSize()) {
+            if (tick.value <= 0f) return@Canvas
+            val state = waveState()
+            val x = size.width / 2f
+            val y = state.dropY - voiceDropRise(state)
+            val unit = 1.dp.toPx()
+            tickPath.reset()
+            tickPath.moveTo(x - 13f * unit, y + 1f * unit)
+            tickPath.lineTo(x - 4f * unit, y + 10f * unit)
+            tickPath.lineTo(x + 14f * unit, y - 9f * unit)
+            measure.setPath(tickPath, false)
+            tickPart.reset()
+            measure.getSegment(0f, measure.length * tick.value, tickPart, true)
+            drawPath(
+                path = tickPart,
+                color = tickColor,
+                alpha = (1f - state.lift * 1.8f).coerceIn(0f, 1f),
+                style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
         }
 
@@ -459,22 +555,22 @@ private fun TopVoiceWaveAndEqualizerOverlay(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .onSizeChanged { wordsHeight = with(density) { it.height.toDp() } }
                 .statusBarsPadding()
-                .padding(top = 42.dp, bottom = 56.dp, start = 24.dp, end = 24.dp),
+                .padding(top = 96.dp, bottom = 56.dp, start = 24.dp, end = 24.dp)
+                // The words ride down with the glass and only show once there is room for them.
+                .graphicsLayer {
+                    val poured = pour().coerceIn(0f, 1f)
+                    val gathered = morph.value.coerceIn(0f, 1f)
+                    alpha = ((poured - 0.5f) / 0.5f).coerceIn(0f, 1f) * (1f - gathered * 2.4f).coerceAtLeast(0f)
+                    // The words are drawn up into the droplet.
+                    scaleX = 1f - 0.3f * gathered
+                    scaleY = scaleX
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                    translationY = -(1f - poured) * 90.dp.toPx() - gathered * 30.dp.toPx()
+                },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Google Assistant Dynamic Equalizer
-            GoogleAssistantEqualizer(
-                voiceAmplitude = voiceAmplitude,
-                isListening = isListening,
-                isVoiceActive = isSpeaking,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-            )
-
-            Spacer(modifier = Modifier.height(22.dp))
-
             // Live Speech-to-Text ("Tulisan Hasil")
             AnimatedContent(
                 targetState = spokenText,
@@ -517,122 +613,20 @@ private fun TopVoiceWaveAndEqualizerOverlay(
     }
 }
 
-/**
- * Google Assistant-inspired Multi-Bar Dynamic Equalizer:
- * - Silent: gentle breathing dots.
- * - Speaking (`isVoiceActive`): smooth multi-band frequency pill bars.
- */
-@Composable
-fun GoogleAssistantEqualizer(
-    voiceAmplitude: Float,
-    isListening: Boolean,
-    isVoiceActive: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "googleAssistEq")
-    val eqPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 640, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "eqPhase"
-    )
-    val idlePhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "idlePhase"
-    )
+// The recognizer reports roughly -2 to 10 dB; a silent room already sits a few dB up that scale.
+private const val QuietRoomDb = 2f
+private const val LoudestRoomDb = 5f
+private const val NoiseMarginDb = 1.5f
+private const val VoiceRangeDb = 6f
 
-    val smoothedAmp by animateFloatAsState(
-        targetValue = if (isVoiceActive) voiceAmplitude.coerceIn(0.18f, 1f) else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "smoothedEqAmp"
-    )
-
-    val isDark = MoneyTrackerTheme.colors.isDark
-    val barColors = remember(isDark) {
-        if (isDark) {
-            listOf(
-                Color(0xFF60A5FA),
-                Color(0xFFA8C7FA),
-                Color(0xFF38BDF8),
-                Color(0xFFFB7185),
-                Color(0xFFFBBF24),
-                Color(0xFF4ADE80),
-                Color(0xFFFBBF24),
-                Color(0xFFFB7185),
-                Color(0xFF38BDF8),
-                Color(0xFFA8C7FA),
-                Color(0xFF60A5FA)
-            )
-        } else {
-            listOf(
-                Color(0xFF3B82F6),
-                Color(0xFF0B57D0),
-                Color(0xFF0284C7),
-                Color(0xFFE11D48),
-                Color(0xFFD97706),
-                Color(0xFF15803D),
-                Color(0xFFD97706),
-                Color(0xFFE11D48),
-                Color(0xFF0284C7),
-                Color(0xFF0B57D0),
-                Color(0xFF3B82F6)
-            )
-        }
-    }
-
-    val barWeights = remember {
-        listOf(0.35f, 0.55f, 0.75f, 0.92f, 0.85f, 1.00f, 0.85f, 0.92f, 0.75f, 0.55f, 0.35f)
-    }
-
-    Canvas(modifier = modifier) {
-        val barCount = barColors.size
-        val barWidthPx = 6.5.dp.toPx()
-        val barSpacingPx = 7.dp.toPx()
-        val totalWidth = barCount * barWidthPx + (barCount - 1) * barSpacingPx
-        val startX = (size.width - totalWidth) / 2f
-        val centerY = size.height / 2f
-        val maxBarHeight = size.height * 0.92f
-        val minDotHeight = 6.5.dp.toPx()
-
-        for (i in 0 until barCount) {
-            val weight = barWeights[i]
-            val color = barColors[i]
-
-            val targetHeight = if (smoothedAmp > 0.04f) {
-                val osc1 = abs(sin(eqPhase + i * 0.65f))
-                val osc2 = abs(cos(eqPhase * 1.6f - i * 0.9f))
-                val dynamicFactor = 0.35f + 0.65f * (0.6f * osc1 + 0.4f * osc2)
-                (minDotHeight + (maxBarHeight - minDotHeight) * smoothedAmp * weight * dynamicFactor)
-                    .coerceIn(minDotHeight, maxBarHeight)
-            } else if (isListening) {
-                val gentle = (sin(idlePhase + i * 0.55f) + 1f) * 0.5f
-                minDotHeight + 4.dp.toPx() * gentle * weight
-            } else {
-                minDotHeight
-            }
-
-            val x = startX + i * (barWidthPx + barSpacingPx)
-            val topY = centerY - targetHeight / 2f
-
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(x, topY),
-                size = Size(barWidthPx, targetHeight),
-                cornerRadius = CornerRadius(barWidthPx / 2f, barWidthPx / 2f)
-            )
-        }
-    }
+/** The voice colours, mirrored around the green in the middle. */
+private fun voiceColors(isDark: Boolean): List<Color> {
+    val half = if (isDark) {
+        listOf(0xFF60A5FA, 0xFFA8C7FA, 0xFF38BDF8, 0xFFFB7185, 0xFFFBBF24, 0xFF4ADE80)
+    } else {
+        listOf(0xFF3B82F6, 0xFF0B57D0, 0xFF0284C7, 0xFFE11D48, 0xFFD97706, 0xFF15803D)
+    }.map { Color(it) }
+    return half + half.dropLast(1).reversed()
 }
 
 private fun buildHighlightedVoiceAnnotatedString(

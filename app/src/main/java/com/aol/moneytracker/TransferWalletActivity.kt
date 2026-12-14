@@ -36,7 +36,7 @@ class TransferWalletActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        WalletStateHolder.ensureInitialized(this)
+        WalletStateHolder.requireLoaded(this)
 
         val wallets = WalletStateHolder.wallets
         if (wallets.size < 2) {
@@ -78,9 +78,9 @@ class TransferWalletActivity : ComponentActivity() {
                                 }
 
                                 val transferTitle = if (note.isNotBlank()) {
-                                    "Transfer ke $toName ($note)"
+                                    getString(R.string.transfer_to_title, toName) + " ($note)"
                                 } else {
-                                    "Transfer ke $toName"
+                                    getString(R.string.transfer_to_title, toName)
                                 }
 
                                 val transferTx = Transaction(

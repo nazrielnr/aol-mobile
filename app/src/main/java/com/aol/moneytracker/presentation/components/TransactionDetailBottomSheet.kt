@@ -2,7 +2,6 @@ package com.aol.moneytracker.presentation.components
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,13 +19,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -35,18 +29,11 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.ShoppingBag
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,11 +48,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -82,6 +67,8 @@ import com.aol.moneytracker.util.CurrencyFormatter
 import com.aol.moneytracker.util.DateFormatter
 import java.util.Locale
 import kotlin.math.abs
+import com.aol.moneytracker.presentation.components.PickTile
+import com.aol.moneytracker.presentation.components.SegmentedTypeSwitch
 
 /**
  * Represents a single purchased item or ordered menu entry in a transaction.
@@ -254,7 +241,6 @@ object TransactionRichMetaCodec {
 @Composable
 fun TransactionDetailBottomSheet(
     transaction: Transaction,
-    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     onDismiss: () -> Unit,
     onDeleteClick: (Transaction) -> Unit = {},
     onEditClick: ((Transaction) -> Unit)? = null,
@@ -313,567 +299,193 @@ fun TransactionDetailBottomSheet(
     StandardModalBottomSheet(
         onDismissRequest = onDismiss,
         title = resolvedTitle,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         actions = {
             if (onRetryClick != null) {
                 ModalTopBarButton(
                     icon = Icons.Outlined.Refresh,
-                    onClick = { dismiss { onRetryClick() } },
+                    onClick = { closeFor(onRetryClick) },
                     contentDescription = stringResource(R.string.voice_action_retry)
                 )
             }
         },
         footer = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        dismiss {
-                            if (onEditClick != null) {
-                                onEditClick(effectiveTransaction)
-                            } else {
-                                AddTransactionActivity.startEdit(context, effectiveTransaction)
-                            }
-                        }
+            val colors = MaterialTheme.colorScheme
+            val edit: () -> Unit = {
+                dismiss {
+                    if (onEditClick != null) {
+                        onEditClick(effectiveTransaction)
+                    } else {
+                        AddTransactionActivity.startEdit(context, effectiveTransaction)
+                    }
+                }
+            }
+            if (isConfirmationMode && onConfirmClick != null) {
+                SlideToConfirm(
+                    toRight = SlideAction(stringResource(R.string.action_save)) {
+                        dismiss { onConfirmClick(effectiveTransaction) }
                     },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
-                        contentColor = MaterialTheme.colorScheme.onSurface
+                    toLeft = SlideAction("Edit", edit),
+                    description = stringResource(R.string.slide_confirm_hint),
+                    surface = SheetColors.container,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                )
+            } else {
+                SheetButtons(
+                    LiquidButton(
+                        label = "Edit",
+                        icon = Icons.Outlined.Edit,
+                        containerColor = SheetColors.card,
+                        contentColor = colors.onSurface,
+                        onClick = edit
                     ),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(17.dp)
+                    LiquidButton(
+                        label = stringResource(R.string.action_delete),
+                        icon = Icons.Outlined.DeleteOutline,
+                        containerColor = colors.errorContainer,
+                        contentColor = colors.onErrorContainer,
+                        onClick = { dismiss { onDeleteClick(effectiveTransaction) } }
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (isConfirmationMode) stringResource(R.string.voice_action_edit_continue) else "Edit",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                if (isConfirmationMode && onConfirmClick != null) {
-                    Button(
-                        onClick = { dismiss { onConfirmClick(effectiveTransaction) } },
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.action_save),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                        )
-                    }
-                } else {
-                    Button(
-                        onClick = { dismiss { onDeleteClick(effectiveTransaction) } },
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.action_delete),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                        )
-                    }
-                }
+                )
             }
         }
     ) {
-        Column(
-            modifier = modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // 1. Single Clean Pill Badge (Pengeluaran / Pemasukan / Transfer) without outer background
-            if (isTransfer) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(accentColor.copy(alpha = 0.14f))
-                        .border(1.dp, accentColor.copy(alpha = 0.30f), CircleShape)
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.SwapHoriz,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "Transfer Antar Rekening",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
-                            ),
-                            color = accentColor
-                        )
-                    }
-                }
+        val openMaps: (TransactionLocationData) -> Unit = { loc ->
+            val uri = Uri.parse("geo:${loc.latitude},${loc.longitude}?q=${Uri.encode(loc.placeName)}")
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+        }
+        val prefix = when {
+            isTransfer -> ""
+            isIncome -> "+ "
+            else -> "- "
+        }
+
+        // Only a detected transaction can still change direction.
+        if (isConfirmationMode && !isTransfer) {
+            SegmentedTypeSwitch(
+                selectedType = effectiveTransaction.type,
+                onTypeSelected = { newType -> activeType = newType },
+                modifier = modifier
+            )
+        }
+
+        SheetHero(
+            label = effectiveTransaction.title,
+            amount = prefix + CurrencyFormatter.formatRupiah(effectiveTransaction.amount),
+            amountColor = accentColor
+        )
+
+        // The same two tiles the entry screen picks the account and category with.
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val tile = Modifier.weight(1f)
+            if (isTransfer && transferInfo != null) {
+                PickTile(
+                    title = transferInfo.fromBankWithCustom,
+                    subtitle = transferInfo.fromTopWalletInfo,
+                    role = stringResource(R.string.transfer_from_label),
+                    leading = { FinLogoCircleBadge(idOrName = transferInfo.fromProviderKey, size = 36.dp) },
+                    onClick = null,
+                    modifier = tile
+                )
+                PickTile(
+                    title = transferInfo.toBankWithCustom,
+                    subtitle = transferInfo.toTopWalletInfo,
+                    role = stringResource(R.string.transfer_to_label),
+                    leading = { FinLogoCircleBadge(idOrName = transferInfo.toProviderKey, size = 36.dp) },
+                    onClick = null,
+                    modifier = tile
+                )
             } else {
-                TransactionTypePillBar(
-                    selectedType = effectiveTransaction.type,
-                    interactive = isConfirmationMode,
-                    onSelectType = { newType -> activeType = newType }
+                if (walletInfo != null) {
+                    PickTile(
+                        title = walletInfo.bankWithCustomLabel,
+                        subtitle = stringResource(
+                            if (isIncome) R.string.detail_dest_account else R.string.detail_label_payment_source
+                        ),
+                        leading = { FinLogoCircleBadge(idOrName = walletInfo.providerKey, size = 36.dp) },
+                        onClick = null,
+                        modifier = tile
+                    )
+                }
+                val categoryColor = getCategoryColor(category.id)
+                PickTile(
+                    title = stringResource(category.nameRes),
+                    subtitle = stringResource(R.string.detail_label_category),
+                    leading = {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(categoryColor.copy(alpha = 0.16f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = getCategoryIcon(category.iconKey),
+                                contentDescription = null,
+                                tint = categoryColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    },
+                    onClick = null,
+                    modifier = tile
                 )
             }
+        }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // 2. Large Formatted Amount
-            val prefix = when {
-                isTransfer -> "â‡„ "
-                isIncome -> "+ "
-                else -> "- "
+        SheetGroup {
+            SheetRow(
+                title = DateFormatter.formatDateOnly(effectiveTransaction.dateMillis) +
+                    " • " + DateFormatter.formatTime(effectiveTransaction.dateMillis),
+                subtitle = stringResource(R.string.detail_label_timestamp),
+                last = richMeta.plainNote.isBlank(),
+                leading = { FormIcon(Icons.Outlined.CalendarToday) }
+            )
+            if (richMeta.plainNote.isNotBlank()) {
+                SheetRow(
+                    title = richMeta.plainNote,
+                    titleMaxLines = 6,
+                    subtitle = stringResource(R.string.detail_label_note),
+                    first = false,
+                    leading = { FormIcon(Icons.Outlined.Description) }
+                )
             }
-            Text(
-                text = prefix + CurrencyFormatter.formatRupiah(effectiveTransaction.amount),
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 28.sp,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = accentColor
-            )
+        }
 
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // 3. Transaction Title (Multi-line safe, centered)
-            Text(
-                text = effectiveTransaction.title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 17.sp,
-                    lineHeight = 22.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // 4. Main Breakdown Card Container (Kategori, Sumber Dana, Waktu Transaksi)
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-                ),
-                modifier = Modifier.fillMaxWidth()
+        if (richMeta.items.isNotEmpty() && !isTransfer) {
+            SheetGroup(
+                label = stringResource(R.string.add_tx_items_label),
+                note = "${richMeta.items.sumOf { it.qty.coerceAtLeast(1) }} Item"
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    // Row 1: Kategori (Zero-overlap weighted row)
-                    val catColor = getCategoryColor(category.id)
-                    DetailRowWithRightBadge(
-                        leadIcon = Icons.Outlined.Category,
-                        label = stringResource(R.string.detail_label_category),
-                        rightBadge = {
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(catColor.copy(alpha = 0.16f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = getCategoryIcon(category.iconKey),
-                                    contentDescription = null,
-                                    tint = catColor,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
+                richMeta.items.forEachIndexed { index, item ->
+                    SheetRow(
+                        title = item.name,
+                        subtitle = if (item.unitPrice > 0L) {
+                            "${item.qty} × ${CurrencyFormatter.formatRupiah(item.unitPrice)}"
+                        } else {
+                            "${item.qty}×"
                         },
-                        value = stringResource(category.nameRes)
-                    )
-
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f),
-                        thickness = 0.8.dp
-                    )
-
-                    if (isTransfer && transferInfo != null) {
-                        DetailWalletStackedRightRow(
-                            leadIcon = Icons.Outlined.AccountBalanceWallet,
-                            label = "Dari Rekening",
-                            topWalletInfo = transferInfo.fromTopWalletInfo,
-                            providerKey = transferInfo.fromProviderKey,
-                            bankName = transferInfo.fromBankWithCustom
-                        )
-
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f),
-                            thickness = 0.8.dp
-                        )
-
-                        DetailWalletStackedRightRow(
-                            leadIcon = Icons.Outlined.AccountBalanceWallet,
-                            label = "Ke Rekening",
-                            topWalletInfo = transferInfo.toTopWalletInfo,
-                            providerKey = transferInfo.toProviderKey,
-                            bankName = transferInfo.toBankWithCustom
-                        )
-                    } else if (walletInfo != null) {
-                        DetailWalletStackedRightRow(
-                            leadIcon = Icons.Outlined.AccountBalanceWallet,
-                            label = if (isIncome) "Rekening Tujuan" else stringResource(R.string.detail_label_payment_source),
-                            topWalletInfo = walletInfo.topWalletInfoLabel,
-                            providerKey = walletInfo.providerKey,
-                            bankName = walletInfo.bankWithCustomLabel
-                        )
-                    }
-
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f),
-                        thickness = 0.8.dp
-                    )
-
-                    // Row 3: Waktu Transaksi
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        DetailLeadLabel(
-                            leadIcon = Icons.Outlined.CalendarToday,
-                            label = stringResource(R.string.detail_label_timestamp)
-                        )
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Column(
-                            modifier = Modifier.weight(1f, fill = false),
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = DateFormatter.formatTime(effectiveTransaction.dateMillis),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.End
-                            )
-                            Text(
-                                text = DateFormatter.formatDateOnly(effectiveTransaction.dateMillis),
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                textAlign = TextAlign.End
-                            )
-                        }
-                    }
-
-                    // Row 4: Universal Purchased Items / Ordered Menu Breakdown (Straight Aligned Rows)
-                    if (richMeta.items.isNotEmpty() && !isTransfer) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f),
-                            thickness = 0.8.dp
-                        )
-
-                        val totalQty = richMeta.items.sumOf { it.qty.coerceAtLeast(1) }
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                DetailLeadLabel(
-                                    leadIcon = Icons.Outlined.ShoppingBag,
-                                    label = "Rincian Barang / Pesanan"
-                                )
-
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "$totalQty Item",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.42f),
-                                border = BorderStroke(
-                                    width = 0.8.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    richMeta.items.forEachIndexed { idx, item ->
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 2.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(width = 30.dp, height = 24.dp)
-                                                    .clip(RoundedCornerShape(7.dp))
-                                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                                    .border(
-                                                        0.6.dp,
-                                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                                                        RoundedCornerShape(7.dp)
-                                                    ),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = "${item.qty}x",
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 11.sp
-                                                    ),
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    textAlign = TextAlign.Center
-                                                )
-                                            }
-
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                verticalArrangement = Arrangement.Center
-                                            ) {
-                                                Text(
-                                                    text = item.name,
-                                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        fontSize = 13.sp,
-                                                        lineHeight = 17.sp
-                                                    ),
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                if (item.qty > 1 && item.unitPrice > 0L) {
-                                                    Text(
-                                                        text = "@ ${CurrencyFormatter.formatRupiah(item.unitPrice)}",
-                                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                                                    )
-                                                }
-                                            }
-
-                                            if (item.subtotal > 0L) {
-                                                Text(
-                                                    text = CurrencyFormatter.formatRupiah(item.subtotal),
-                                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 13.sp,
-                                                        fontFeatureSettings = "tnum"
-                                                    ),
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    textAlign = TextAlign.End
-                                                )
-                                            }
-                                        }
-
-                                        if (idx < richMeta.items.lastIndex) {
-                                            HorizontalDivider(
-                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.14f),
-                                                thickness = 0.6.dp
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Row 5: Lokasi Pembayaran dengan Data Maps
-                    if (richMeta.location != null && !isTransfer) {
-                        val loc = richMeta.location
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f),
-                            thickness = 0.8.dp
-                        )
-
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                DetailLeadLabel(
-                                    leadIcon = Icons.Outlined.LocationOn,
-                                    label = "Lokasi Pembayaran"
-                                )
-
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                                        .clickable {
-                                            val uri = Uri.parse(
-                                                "geo:${loc.latitude},${loc.longitude}?q=${Uri.encode(loc.placeName)}"
-                                            )
-                                            runCatching {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                                            }
-                                        }
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text(
-                                            text = "Buka Maps",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 11.sp
-                                            ),
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            TransactionLocationMapCard(
-                                location = loc,
-                                onClick = {
-                                    val uri = Uri.parse(
-                                        "geo:${loc.latitude},${loc.longitude}?q=${Uri.encode(loc.placeName)}"
-                                    )
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                                    }
-                                }
-                            )
-                        }
-                    }
-
-                    // Row 6: Catatan Tambahan (Full-Width Vertical Container)
-                    if (richMeta.plainNote.isNotBlank()) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f),
-                            thickness = 0.8.dp
-                        )
-
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            DetailLeadLabel(
-                                leadIcon = Icons.Outlined.Description,
-                                label = stringResource(R.string.detail_label_note)
-                            )
-
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
-                                border = BorderStroke(
-                                    width = 0.8.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                        first = index == 0,
+                        last = index == richMeta.items.lastIndex,
+                        trailing = {
+                            if (item.subtotal > 0L) {
                                 Text(
-                                    text = richMeta.plainNote,
+                                    text = CurrencyFormatter.formatRupiah(item.subtotal),
                                     style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontSize = 13.5.sp,
-                                        lineHeight = 19.sp
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum"
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
-                    }
+                    )
                 }
+            }
+        }
+
+        val location = richMeta.location
+        if (location != null && !isTransfer) {
+            SheetGroup(label = stringResource(R.string.add_tx_location_label)) {
+                TransactionLocationMapCard(location = location, onClick = { openMaps(location) })
             }
         }
     }
@@ -905,7 +517,7 @@ fun TransactionTypePillBar(
             .border(1.dp, activeColor.copy(alpha = 0.34f), CircleShape)
             .let { base ->
                 if (interactive && onSelectType != null) {
-                    base.clickable {
+                    base.liquidTouch(CircleShape).clickable {
                         val nextType = if (isIncome) TransactionType.EXPENSE else TransactionType.INCOME
                         onSelectType(nextType)
                     }
@@ -953,18 +565,16 @@ fun TransactionLocationMapCard(
     val primaryColor = MaterialTheme.colorScheme.primary
     val errorColor = MaterialTheme.colorScheme.error
 
+    val corner = 22.dp
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
-        border = BorderStroke(
-            width = 0.8.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-        ),
+        shape = SmoothShape(corner),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = softBorder(),
         modifier = modifier
             .fillMaxWidth()
             .let { base ->
                 if (onClick != null) base.clickable { onClick() } else base
-            }
+            }.liquidTouch(SmoothShape(corner))
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // 1. Visual Vector Mini-Map Preview
@@ -972,7 +582,7 @@ fun TransactionLocationMapCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(mapHeight)
-                    .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                    .clip(RoundedCornerShape(topStart = corner, topEnd = corner))
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
@@ -1164,145 +774,4 @@ fun TransactionConfirmationBottomSheet(
         onEditClick = { updatedTx -> onEditDetails(updatedTx) },
         onConfirmClick = { updatedTx -> onConfirmSave(updatedTx) }
     )
-}
-
-@Composable
-private fun DetailLeadLabel(
-    leadIcon: ImageVector,
-    label: String
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = leadIcon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-                lineHeight = 18.sp
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun DetailRowWithRightBadge(
-    leadIcon: ImageVector,
-    label: String,
-    rightBadge: @Composable () -> Unit,
-    value: String
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        DetailLeadLabel(
-            leadIcon = leadIcon,
-            label = label
-        )
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Row(
-            modifier = Modifier.weight(1f, fill = false),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
-        ) {
-            rightBadge()
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = 18.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun DetailWalletStackedRightRow(
-    leadIcon: ImageVector,
-    label: String,
-    topWalletInfo: String,
-    providerKey: String,
-    bankName: String
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        DetailLeadLabel(
-            leadIcon = leadIcon,
-            label = label
-        )
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Column(
-            modifier = Modifier.weight(1f, fill = false),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = topWalletInfo,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
-            ) {
-                FinLogoCircleBadge(
-                    idOrName = providerKey,
-                    size = 19.dp,
-                    borderWidth = 0.8.dp,
-                    borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                )
-                Text(
-                    text = bankName,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
 }

@@ -1,16 +1,15 @@
 package com.aol.moneytracker.presentation.screens.notification
 
+import com.aol.moneytracker.presentation.components.SmoothShape
+import com.aol.moneytracker.presentation.components.ControlHeight
+import com.aol.moneytracker.presentation.components.liquidTouch
 import android.content.Context
-import androidx.annotation.StringRes
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -29,21 +27,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.DoneAll
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.TrendingUp
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,7 +53,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,18 +80,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.aol.moneytracker.presentation.components.SheetButtons
+import com.aol.moneytracker.presentation.components.SheetGroup
+import com.aol.moneytracker.presentation.components.SheetHero
+import com.aol.moneytracker.presentation.components.SheetRow
+import com.aol.moneytracker.presentation.components.LiquidButton
+import com.aol.moneytracker.presentation.components.FormIcon
+import androidx.compose.material.icons.outlined.MarkEmailUnread
 
 enum class NotificationCategory {
     TRANSACTION,
     INSIGHT,
     REMINDER
-}
-
-enum class NotificationFilter(@StringRes val labelRes: Int) {
-    ALL(R.string.notifications_filter_all),
-    UNREAD(R.string.notifications_filter_unread),
-    TRANSACTIONS(R.string.notifications_filter_transactions),
-    REMINDERS(R.string.notifications_filter_reminders)
 }
 
 data class AppNotification(
@@ -266,23 +257,10 @@ fun NotificationScreen(
     val currentLanguage by LanguageManager.currentLanguage.collectAsState()
     val isEnglish = currentLanguage == AppLanguage.ENGLISH
 
-    var selectedFilter by remember { mutableStateOf(NotificationFilter.ALL) }
     var selectedNotificationForDetail by remember { mutableStateOf<AppNotification?>(null) }
 
-    val filteredNotifications = remember(notifications.toList(), selectedFilter) {
-        notifications.filter { item ->
-            when (selectedFilter) {
-                NotificationFilter.ALL -> true
-                NotificationFilter.UNREAD -> !item.isRead
-                NotificationFilter.TRANSACTIONS -> item.category == NotificationCategory.TRANSACTION
-                NotificationFilter.REMINDERS ->
-                    item.category == NotificationCategory.REMINDER || item.category == NotificationCategory.INSIGHT
-            }
-        }
-    }
-
-    val groupedNotifications = remember(filteredNotifications, currentLanguage) {
-        filteredNotifications.groupBy { DateFormatter.formatDateGroup(it.timestampMillis) }
+    val groupedNotifications = remember(notifications.toList(), currentLanguage) {
+        notifications.groupBy { DateFormatter.formatDateGroup(it.timestampMillis) }
     }
 
     val listState = rememberLazyListState()
@@ -291,6 +269,10 @@ fun NotificationScreen(
     val app = remember(context) { context.applicationContext as? MoneyTrackerApp }
     val hasAccess by NotificationAccessManager.hasAccess.collectAsState()
     val captureEnabled by NotificationCapturePreferences.enabled.collectAsState()
+    // Payment confirmations are notifications; Android 13+ needs the user's OK to show them.
+    val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
     val capturedCount by remember(app) {
         app?.capturedNotificationRepository?.observeCount() ?: flowOf(0)
     }.collectAsState(initial = 0)
@@ -313,7 +295,7 @@ fun NotificationScreen(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     ),
-                    modifier = Modifier.height(36.dp)
+                    modifier = Modifier.height(ControlHeight).liquidTouch(CircleShape)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp),
@@ -356,6 +338,12 @@ fun NotificationScreen(
                     },
                     onToggleCapture = { enabled ->
                         NotificationCapturePreferences.setEnabled(context, enabled)
+                        if (enabled &&
+                            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                            !com.aol.moneytracker.notification.CandidateNotifier.canPost(context)
+                        ) {
+                            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        }
                     },
                     onClearCaptured = {
                         val target = app
@@ -373,44 +361,14 @@ fun NotificationScreen(
                 )
             }
 
-            // 1. Clean Filter Pills Row (Directly at top, no redundant summary banner card)
-            item(key = "notif_filter_pills") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp, bottom = 6.dp)
-                ) {
-                    items(
-                        items = NotificationFilter.entries,
-                        key = { it.name }
-                    ) { filter ->
-                        val isSelected = selectedFilter == filter
-                        val badgeCount = when (filter) {
-                            NotificationFilter.UNREAD -> unreadCount
-                            else -> 0
-                        }
-                        NotificationFilterChip(
-                            label = stringResource(filter.labelRes),
-                            badgeCount = badgeCount,
-                            selected = isSelected,
-                            onClick = { selectedFilter = filter }
-                        )
-                    }
-                }
-            }
-
             // 2. Grouped Notification Items or Empty State
-            if (filteredNotifications.isEmpty()) {
+            if (notifications.isEmpty()) {
                 item(key = "notif_empty_state") {
-                    Spacer(modifier = Modifier.height(36.dp))
-                    val emptyMsg = when (selectedFilter) {
-                        NotificationFilter.UNREAD -> stringResource(R.string.notifications_empty_unread)
-                        else -> stringResource(R.string.notifications_empty_category)
-                    }
-                    EmptyStateView(message = emptyMsg)
-
+                    EmptyStateView(
+                        title = stringResource(R.string.notifications_empty_category),
+                        message = stringResource(R.string.notifications_empty_hint),
+                        icon = Icons.Outlined.Notifications
+                    )
                 }
             } else {
                 groupedNotifications.entries.forEachIndexed { index, (dateGroup, itemsInGroup) ->
@@ -502,93 +460,6 @@ fun NotificationScreen(
     }
 }
 
-@Composable
-private fun NotificationFilterChip(
-    label: String,
-    badgeCount: Int,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val containerColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        animationSpec = tween(150),
-        label = "filterChipBg"
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-        },
-        animationSpec = tween(150),
-        label = "filterChipBorder"
-    )
-
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = containerColor,
-        border = BorderStroke(
-            width = 1.dp,
-            color = borderColor
-        ),
-        modifier = Modifier.height(34.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 12.5.sp
-                ),
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-
-            if (badgeCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(
-                            if (selected) {
-                                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)
-                            } else {
-                                MoneyTrackerTheme.colors.notificationBadge
-                            }
-                        )
-                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = badgeCount.toString(),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            lineHeight = 12.sp
-                        ),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            Color.White
-                        }
-                    )
-                }
-            }
-        }
-    }
-}
-
 /**
  * Clean, human-crafted Notification Card matching `ModernTransactionCard` proportions:
  * - No cluttered colored tag pills above the title.
@@ -610,15 +481,15 @@ private fun NotificationItemCard(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = SmoothShape(18.dp),
         color = cardBgColor,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
         ),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 5.dp)
+            .padding(horizontal = 20.dp, vertical = 5.dp).liquidTouch(SmoothShape(18.dp))
     ) {
         Row(
             modifier = Modifier
@@ -746,7 +617,7 @@ private fun NotificationItemCard(
                         if (notification.amount != null) {
                             val isIncome = notification.transactionType == TransactionType.INCOME
                             val prefix = when {
-                                notification.isTransfer -> "â‡„ "
+                                notification.isTransfer -> "\u21c4 "
                                 isIncome -> "+ "
                                 else -> "- "
                             }
@@ -786,448 +657,93 @@ private fun NotificationDetailBottomSheet(
     StandardModalBottomSheet(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.notifications_detail_title),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         footer = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { dismiss { onDelete() } },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
-                        contentColor = MaterialTheme.colorScheme.error
-                    ),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.action_delete),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp
-                        ),
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-
-                Button(
-                    onClick = { dismiss() },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.action_close),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                    )
-                }
-            }
+            SheetButtons(
+                LiquidButton(
+                    label = stringResource(R.string.action_delete),
+                    icon = Icons.Outlined.DeleteOutline,
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    onClick = { dismiss { onDelete() } }
+                ),
+                LiquidButton(
+                    label = stringResource(R.string.action_close),
+                    icon = Icons.Default.Check,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    prominent = true,
+                    onClick = { dismiss() }
+                )
+            )
         }
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // 1. Pill Badge for Notification Tag
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(accentColor.copy(alpha = 0.14f))
-                    .border(1.dp, accentColor.copy(alpha = 0.30f), CircleShape)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = leadIcon,
-                        contentDescription = null,
-                        tint = accentColor,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Text(
-                        text = notification.localizedTag(isEnglish),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        ),
-                        color = accentColor
-                    )
-                }
-            }
+        val isIncome = notification.transactionType == TransactionType.INCOME
+        val amountColor = when {
+            notification.isTransfer -> MaterialTheme.colorScheme.primary
+            isIncome -> MoneyTrackerTheme.colors.income
+            else -> MaterialTheme.colorScheme.error
+        }
+        val prefix = when {
+            notification.isTransfer -> "\u21c4 "
+            isIncome -> "+ "
+            else -> "- "
+        }
 
-            // 2. Optional Nominal Display
-            if (notification.amount != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                val isIncome = notification.transactionType == TransactionType.INCOME
-                val prefix = when {
-                    notification.isTransfer -> "â‡„ "
-                    isIncome -> "+ "
-                    else -> "- "
-                }
-                val amountColor = when {
-                    notification.isTransfer -> MaterialTheme.colorScheme.primary
-                    isIncome -> MoneyTrackerTheme.colors.income
-                    else -> MaterialTheme.colorScheme.error
-                }
-                Text(
-                    text = prefix + CurrencyFormatter.formatRupiah(notification.amount),
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 28.sp,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = amountColor
+        SheetHero(
+            label = notification.localizedTitle(isEnglish),
+            amount = notification.amount?.let { prefix + CurrencyFormatter.formatRupiah(it) },
+            amountColor = amountColor
+        )
+
+        SheetGroup {
+            SheetRow(
+                title = notification.localizedMessage(isEnglish),
+                titleMaxLines = 8,
+                subtitle = notification.localizedTag(isEnglish),
+                last = false,
+                leading = { FormIcon(leadIcon, accentColor) }
+            )
+            val providerKey = notification.walletProviderKey
+            val walletLabel = notification.walletLabel
+            if (providerKey != null && walletLabel != null) {
+                val role = stringResource(
+                    if (isIncome) R.string.detail_dest_account else R.string.detail_label_payment_source
+                )
+                val kind = notification.walletCategoryLabel
+                SheetRow(
+                    title = walletLabel,
+                    subtitle = if (kind.isNullOrBlank()) role else "$role \u2022 $kind",
+                    first = false,
+                    last = false,
+                    leading = { FinLogoCircleBadge(idOrName = providerKey, size = 44.dp) }
                 )
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // 3. Notification Title
-            Text(
-                text = notification.localizedTitle(isEnglish),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 17.sp,
-                    lineHeight = 22.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // 4. Full Message Description
-            Text(
-                text = notification.localizedMessage(isEnglish),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 13.5.sp,
-                    lineHeight = 20.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // 5. Breakdown Details Card (Matching TransactionDetailBottomSheet & AddTransactionScreen field headers)
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    // Row 1: Category / Type
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        NotificationDetailLeadLabel(
-                            leadIcon = Icons.Outlined.Category,
-                            label = stringResource(R.string.detail_label_category)
-                        )
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Row(
-                            modifier = Modifier.weight(1f, fill = false),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(accentColor.copy(alpha = 0.16f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = leadIcon,
-                                    contentDescription = null,
-                                    tint = accentColor,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                            Text(
-                                text = notification.localizedTag(isEnglish),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.5.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    // Row 2: Associated Wallet (Stacked 2-line format matching TransactionDetailBottomSheet)
-                    if (notification.walletProviderKey != null && notification.walletLabel != null) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f),
-                            thickness = 0.8.dp
-                        )
-
-                        val isIncome = notification.transactionType == TransactionType.INCOME
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            NotificationDetailLeadLabel(
-                                leadIcon = Icons.Outlined.AccountBalanceWallet,
-                                label = if (isIncome) "Rekening Tujuan" else stringResource(R.string.detail_label_payment_source)
-                            )
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Column(
-                                modifier = Modifier.weight(1f, fill = false),
-                                horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                if (!notification.walletCategoryLabel.isNullOrBlank()) {
-                                    Text(
-                                        text = notification.walletCategoryLabel,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        textAlign = TextAlign.End,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
-                                ) {
-                                    FinLogoCircleBadge(
-                                        idOrName = notification.walletProviderKey,
-                                        size = 19.dp,
-                                        borderWidth = 0.8.dp,
-                                        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                                    )
-                                    Text(
-                                        text = notification.walletLabel,
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            fontSize = if (notification.walletCategoryLabel.isNullOrBlank()) 13.5.sp else 12.sp,
-                                            fontWeight = if (notification.walletCategoryLabel.isNullOrBlank()) FontWeight.SemiBold else FontWeight.Medium
-                                        ),
-                                        color = if (notification.walletCategoryLabel.isNullOrBlank()) {
-                                            MaterialTheme.colorScheme.onSurface
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f)
-                                        },
-                                        textAlign = TextAlign.End,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Row 3: Location (if present)
-                    if (notification.locationLabel != null) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f),
-                            thickness = 0.8.dp
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            NotificationDetailLeadLabel(
-                                leadIcon = Icons.Outlined.LocationOn,
-                                label = if (isEnglish) "Location" else "Lokasi Pembayaran"
-                            )
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Text(
-                                text = notification.locationLabel,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.5.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.End,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f),
-                        thickness = 0.8.dp
-                    )
-
-                    // Row 4: Timestamp
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        NotificationDetailLeadLabel(
-                            leadIcon = Icons.Outlined.CalendarToday,
-                            label = stringResource(R.string.detail_label_timestamp)
-                        )
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Column(
-                            modifier = Modifier.weight(1f, fill = false),
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = DateFormatter.formatTime(notification.timestampMillis),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = DateFormatter.formatDateOnly(notification.timestampMillis),
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f),
-                        thickness = 0.8.dp
-                    )
-
-                    // Row 5: Quick Action to Mark as Unread
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        NotificationDetailLeadLabel(
-                            leadIcon = Icons.Outlined.MarkEmailUnread,
-                            label = stringResource(R.string.notifications_detail_status)
-                        )
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Surface(
-                            onClick = { dismiss { onToggleRead() } },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            border = BorderStroke(
-                                0.8.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                            )
-                        ) {
-                            Text(
-                                text = if (isEnglish) "Mark as Unread" else "Tandai Belum Dibaca",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 11.5.sp
-                                ),
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
+            val location = notification.locationLabel
+            if (location != null) {
+                SheetRow(
+                    title = location,
+                    titleMaxLines = 2,
+                    subtitle = stringResource(R.string.add_tx_location_label),
+                    first = false,
+                    last = false,
+                    leading = { FormIcon(Icons.Outlined.LocationOn) }
+                )
             }
-        }
-    }
-}
-
-@Composable
-private fun NotificationDetailLeadLabel(
-    leadIcon: ImageVector,
-    label: String
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = leadIcon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
+            SheetRow(
+                title = DateFormatter.formatFriendly(notification.timestampMillis),
+                subtitle = stringResource(R.string.detail_label_timestamp),
+                first = false,
+                last = false,
+                leading = { FormIcon(Icons.Outlined.CalendarToday) }
+            )
+            SheetRow(
+                title = stringResource(R.string.notification_mark_unread),
+                subtitle = stringResource(R.string.notifications_detail_status),
+                first = false,
+                onClick = { dismiss { onToggleRead() } },
+                leading = { FormIcon(Icons.Outlined.MarkEmailUnread) }
             )
         }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-                lineHeight = 18.sp
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 

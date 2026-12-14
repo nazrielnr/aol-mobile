@@ -17,7 +17,8 @@ data class WalletEntity(
     val showAccountNumberOnCard: Boolean = true,
     val isBalanceHidden: Boolean = false,
     val sortOrder: Int = 0,
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val cardDesign: String? = null
 ) {
     fun toDomain(): Wallet = Wallet(
         id = id,
@@ -30,7 +31,8 @@ data class WalletEntity(
         showAccountNumberOnCard = showAccountNumberOnCard,
         isBalanceHidden = isBalanceHidden,
         sortOrder = sortOrder,
-        createdAt = createdAt
+        createdAt = createdAt,
+        cardDesign = cardDesign
     )
 
     companion object {
@@ -45,7 +47,8 @@ data class WalletEntity(
             showAccountNumberOnCard = domain.showAccountNumberOnCard,
             isBalanceHidden = domain.isBalanceHidden,
             sortOrder = domain.sortOrder,
-            createdAt = domain.createdAt
+            createdAt = domain.createdAt,
+            cardDesign = domain.cardDesign
         )
     }
 }

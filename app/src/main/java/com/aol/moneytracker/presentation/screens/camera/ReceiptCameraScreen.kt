@@ -1,5 +1,9 @@
 package com.aol.moneytracker.presentation.screens.camera
 
+import com.aol.moneytracker.presentation.components.ControlHeight
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.shape.CircleShape
+import com.aol.moneytracker.presentation.components.liquidTouch
 import android.app.DatePickerDialog
 import android.graphics.Bitmap
 import android.net.Uri
@@ -16,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -32,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +58,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class ReceiptFields(
     val merchant: String,
@@ -105,12 +114,20 @@ fun ReceiptCameraScreen(
             }
     }
 
+    val scope = rememberCoroutineScope()
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
-        if (uri != null) runCatching {
-            applyOcr(InputImage.fromFilePath(context, uri))
-        }.onFailure { errorMessage = "Gambar tidak dapat dibuka." }
+        if (uri != null) scope.launch {
+            isProcessing = true
+            // Opening the file decodes the whole picture, too slow for the main thread.
+            runCatching { withContext(Dispatchers.IO) { InputImage.fromFilePath(context, uri) } }
+                .onSuccess { applyOcr(it) }
+                .onFailure {
+                    isProcessing = false
+                    errorMessage = "Gambar tidak dapat dibuka."
+                }
+        }
     }
     val cameraLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicturePreview()
@@ -124,6 +141,7 @@ fun ReceiptCameraScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .systemBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -131,32 +149,36 @@ fun ReceiptCameraScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             UniversalBackButton(onClick = onBackClick)
             Text(
-                text = "Pindai struk",
+                text = stringResource(R.string.receipt_title),
                 modifier = Modifier.padding(start = 14.dp),
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
             )
         }
         Text(
-            text = "Foto atau pilih gambar. Teks diproses langsung di perangkat.",
+            text = stringResource(R.string.receipt_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (bitmap != null) {
             Image(
                 bitmap = bitmap!!.asImageBitmap(),
-                contentDescription = "Pratinjau foto struk",
+                contentDescription = stringResource(R.string.cd_receipt_preview),
                 modifier = Modifier.fillMaxWidth().height(220.dp)
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 onClick = { galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                modifier = Modifier.weight(1f), enabled = !isProcessing
+                modifier = Modifier.weight(1f).height(ControlHeight).liquidTouch(CircleShape), enabled = !isProcessing
             ) {
                 Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
                 Text(" Galeri")
             }
-            Button(onClick = { cameraLauncher.launch(null) }, modifier = Modifier.weight(1f), enabled = !isProcessing) {
+            Button(onClick = {
+                // Some devices and emulators have no camera app at all.
+                runCatching { cameraLauncher.launch(null) }
+                    .onFailure { errorMessage = "Aplikasi kamera tidak tersedia. Pilih dari galeri." }
+            }, modifier = Modifier.weight(1f).height(ControlHeight).liquidTouch(CircleShape), enabled = !isProcessing) {
                 Icon(Icons.Default.CameraAlt, contentDescription = null)
                 Text(" Foto")
             }
@@ -164,24 +186,24 @@ fun ReceiptCameraScreen(
         if (isProcessing) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                Text("Membaca struk…")
+                Text(stringResource(R.string.receipt_reading))
             }
         }
         errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (rawText.isNotBlank()) {
-            Text("Periksa hasil pembacaan sebelum disimpan", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.receipt_review), style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = merchant, onValueChange = { merchant = it },
-                label = { Text("Nama toko / tujuan pembayaran") },
+                label = { Text(stringResource(R.string.receipt_merchant)) },
                 modifier = Modifier.fillMaxWidth(), singleLine = true
             )
             OutlinedTextField(
                 value = amountText, onValueChange = { amountText = it.filter(Char::isDigit) },
-                label = { Text("Nominal (Rp)") },
+                label = { Text(stringResource(R.string.add_tx_amount_label)) },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
-            OutlinedButton(onClick = {
+            OutlinedButton(modifier = Modifier.height(ControlHeight).liquidTouch(CircleShape), onClick = {
                 val calendar = Calendar.getInstance().apply { timeInMillis = dateMillis }
                 DatePickerDialog(
                     context,
@@ -193,8 +215,7 @@ fun ReceiptCameraScreen(
                     },
                     calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)
                 ).show()
-            }) { Text("Tanggal: ${dateFormatter.format(Date(dateMillis))}") }
-            Text("Cuplikan teks: ${rawText.take(500)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }) { Text(stringResource(R.string.receipt_date, dateFormatter.format(Date(dateMillis)))) }
             Spacer(Modifier.height(4.dp))
             Button(
                 onClick = {
@@ -211,9 +232,9 @@ fun ReceiptCameraScreen(
                         TransactionType.EXPENSE, categoryId, rawText, dateMillis
                     )
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(ControlHeight).liquidTouch(CircleShape),
                 enabled = merchant.isNotBlank() && (amountText.toLongOrNull() ?: 0L) > 0L
-            ) { Text("Simpan transaksi") }
+            ) { Text(stringResource(R.string.receipt_save)) }
         }
     }
 }

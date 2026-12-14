@@ -14,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.aol.moneytracker.domain.model.Transaction
+import com.aol.moneytracker.notification.CandidateNotifier
 import com.aol.moneytracker.domain.model.TransactionType
 import com.aol.moneytracker.presentation.screens.add.AddTransactionScreen
 import com.aol.moneytracker.presentation.screens.wallet.TransactionWalletMeta
@@ -35,7 +36,13 @@ class AddTransactionActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        WalletStateHolder.ensureInitialized(this)
+        WalletStateHolder.requireLoaded(this)
+        // The form needs an account to book against, so with none it asks for one first.
+        if (WalletStateHolder.wallets.isEmpty()) {
+            AddWalletActivity.start(this)
+            finish()
+            return
+        }
 
         val isEditMode = intent?.getBooleanExtra(EXTRA_IS_EDIT, false) == true
         val txId = intent?.getLongExtra(EXTRA_TX_ID, 0L) ?: 0L
@@ -50,6 +57,8 @@ class AddTransactionActivity : ComponentActivity() {
         val initialNote = intent?.getStringExtra(EXTRA_NOTE).orEmpty()
         val providedWalletId = intent?.getStringExtra(EXTRA_WALLET_ID)
         val providedToWalletId = intent?.getStringExtra(EXTRA_TO_WALLET_ID)
+        // Set when opened from a payment confirmation notification's Edit button.
+        val candidateId = intent?.getLongExtra(EXTRA_CANDIDATE_ID, 0L) ?: 0L
 
         val oldTransaction = if (isEditMode) {
             Transaction(
@@ -139,6 +148,15 @@ class AddTransactionActivity : ComponentActivity() {
                                                 }
                                             }
                                             val insertedId = result.getOrNull()
+                                            if (insertedId != null && candidateId > 0L) {
+                                                withContext(Dispatchers.IO) {
+                                                    runCatching {
+                                                        app.transactionCandidateRepository
+                                                            .markConfirmedWithTransaction(candidateId, insertedId)
+                                                    }
+                                                }
+                                                CandidateNotifier.cancel(this@AddTransactionActivity, candidateId)
+                                            }
                                             if (insertedId != null) {
                                                 WalletStateHolder.applyTransactionEffect(
                                                     context = this@AddTransactionActivity,
@@ -176,6 +194,35 @@ class AddTransactionActivity : ComponentActivity() {
         private const val EXTRA_NOTE = "extra_note"
         private const val EXTRA_WALLET_ID = "extra_wallet_id"
         private const val EXTRA_TO_WALLET_ID = "extra_to_wallet_id"
+        private const val EXTRA_CANDIDATE_ID = "extra_candidate_id"
+
+        /**
+         * A prefilled "new transaction" form. With [candidateId], saving it also
+         * marks that notification candidate as confirmed by the saved row.
+         */
+        fun createIntent(
+            context: Context,
+            initialTitle: String = "",
+            initialAmount: Long = 0L,
+            initialType: TransactionType = TransactionType.EXPENSE,
+            initialCategoryId: String? = null,
+            initialCategoryName: String = "",
+            initialNote: String = "",
+            initialDateMillis: Long = System.currentTimeMillis(),
+            initialWalletId: String? = null,
+            candidateId: Long = 0L
+        ): Intent = Intent(context, AddTransactionActivity::class.java).apply {
+            putExtra(EXTRA_IS_EDIT, false)
+            putExtra(EXTRA_TITLE, initialTitle)
+            putExtra(EXTRA_AMOUNT, initialAmount)
+            putExtra(EXTRA_TYPE, initialType.name)
+            putExtra(EXTRA_CATEGORY_ID, initialCategoryId)
+            putExtra(EXTRA_CATEGORY_NAME, initialCategoryName)
+            putExtra(EXTRA_DATE_MILLIS, initialDateMillis)
+            putExtra(EXTRA_NOTE, initialNote)
+            initialWalletId?.let { putExtra(EXTRA_WALLET_ID, it) }
+            if (candidateId > 0L) putExtra(EXTRA_CANDIDATE_ID, candidateId)
+        }
 
         fun startCreate(
             context: Context,

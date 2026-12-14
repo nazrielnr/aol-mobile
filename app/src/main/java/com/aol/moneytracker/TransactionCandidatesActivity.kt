@@ -53,7 +53,12 @@ class TransactionCandidatesActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        CandidateReviewScreen(onBackClick = { finish() })
+                        CandidateReviewScreen(
+                            onBackClick = { finish() },
+                            initialCandidateId = intent
+                                ?.getLongExtra(EXTRA_CANDIDATE_ID, 0L)
+                                ?.takeIf { it > 0L }
+                        )
                     }
                 }
             }
@@ -61,8 +66,16 @@ class TransactionCandidatesActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val EXTRA_CANDIDATE_ID = "extra_candidate_id"
+
         fun start(context: Context) {
             context.startActivity(Intent(context, TransactionCandidatesActivity::class.java))
         }
+
+        /** Opens the queue with the confirm sheet of [candidateId] already shown. */
+        fun intent(context: Context, candidateId: Long): Intent =
+            Intent(context, TransactionCandidatesActivity::class.java)
+                .putExtra(EXTRA_CANDIDATE_ID, candidateId)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
 }

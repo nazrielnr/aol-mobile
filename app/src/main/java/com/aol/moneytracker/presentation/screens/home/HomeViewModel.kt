@@ -6,12 +6,16 @@ import androidx.lifecycle.viewModelScope
 import com.aol.moneytracker.domain.model.Transaction
 import com.aol.moneytracker.domain.model.TransactionType
 import com.aol.moneytracker.domain.repository.TransactionRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
 
 class HomeViewModel(
     private val repository: TransactionRepository
@@ -43,7 +47,12 @@ class HomeViewModel(
             matchesFilter && matchesQuery
         }
 
-        val grouped = filtered.groupBy { com.aol.moneytracker.util.DateFormatter.formatDateGroup(it.dateMillis) }
+        // Grouped by date first, so that each day is named once rather than once per row.
+        val zone = ZoneId.systemDefault()
+        val grouped = filtered
+            .groupBy { Instant.ofEpochMilli(it.dateMillis).atZone(zone).toLocalDate() }
+            .values
+            .associateBy { com.aol.moneytracker.util.DateFormatter.formatDateGroup(it.first().dateMillis) }
 
         HomeUiState(
             allTransactions = allTransactions,
@@ -54,7 +63,7 @@ class HomeViewModel(
             searchQuery = query,
             isLoading = false
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = HomeUiState(isLoading = true)

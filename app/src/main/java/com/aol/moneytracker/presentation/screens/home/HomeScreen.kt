@@ -1,5 +1,14 @@
 package com.aol.moneytracker.presentation.screens.home
 
+import com.aol.moneytracker.presentation.components.SmoothShape
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.aol.moneytracker.presentation.components.HeaderHeight
+import com.aol.moneytracker.presentation.components.ControlHeight
+import androidx.compose.runtime.CompositionLocalProvider
+import com.aol.moneytracker.presentation.components.LocalGlassBackdrop
+import com.aol.moneytracker.presentation.components.rememberGlassBackdrop
+import com.aol.moneytracker.presentation.components.glassBackdrop
+import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -45,7 +54,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,23 +61,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -115,6 +119,7 @@ import com.aol.moneytracker.domain.model.TransactionType
 import com.aol.moneytracker.presentation.components.AppDropdownMenu
 import com.aol.moneytracker.presentation.components.EmptyStateView
 import com.aol.moneytracker.presentation.components.FilterDropdownMenu
+import com.aol.moneytracker.presentation.components.DayNetAmount
 import com.aol.moneytracker.presentation.components.GlobalTopBar
 import com.aol.moneytracker.presentation.components.ModernTransactionCard
 import com.aol.moneytracker.presentation.components.TransactionDetailBottomSheet
@@ -142,7 +147,6 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsState()
     var transactionToDelete by remember { mutableStateOf<Transaction?>(null) }
     var selectedTransactionForDetail by remember { mutableStateOf<Transaction?>(null) }
-    val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val density = LocalDensity.current
     var syncedHeaderPillWidthPx by remember { mutableIntStateOf(0) }
@@ -206,7 +210,7 @@ fun HomeScreen(
 
     // Heights calculation
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topBarContentHeight = 52.dp
+    val topBarContentHeight = HeaderHeight
     val topBarSpacing = 16.dp // Proper breathing space below the topbar when lifted
 
     val allPeriodsText = stringResource(R.string.period_all)
@@ -299,6 +303,7 @@ fun HomeScreen(
     }
 
     val appColors = MoneyTrackerTheme.colors
+    val pageBackdrop = rememberGlassBackdrop()
 
     Box(
         modifier = modifier
@@ -313,6 +318,7 @@ fun HomeScreen(
                 .height(statusBarHeight + topBarContentHeight + heroSectionHeight + 40.dp)
                 .align(Alignment.TopCenter)
                 .zIndex(1f)
+                .glassBackdrop(pageBackdrop, bgColor)
                 .drawWithCache {
                     val w = size.width
                     val h = size.height
@@ -401,12 +407,13 @@ fun HomeScreen(
 
             AnimatedRupiahText(
                 targetValue = uiState.summary.balance,
+                masked = com.aol.moneytracker.util.BalanceVisibility.hidden,
                 isLoading = uiState.isLoading,
-                initialDelayMillis = 100L,
-                initialDurationMillis = 1400,
+                initialDelayMillis = 0L,
+                initialDurationMillis = InitialCountMillis,
                 style = MaterialTheme.typography.displayMedium.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 34.sp,
+                    fontSize = if (uiState.summary.balance >= 100_000_000L) 30.sp else 34.sp,
                     letterSpacing = (-0.5).sp,
                     fontFeatureSettings = "tnum"
                 ),
@@ -479,7 +486,7 @@ fun HomeScreen(
                                             if (size.width > syncedHeaderPillWidthPx) {
                                                 syncedHeaderPillWidthPx = size.width
                                             }
-                                        }
+                                        }.liquidTouch(CircleShape)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(start = 12.dp, end = 8.dp),
@@ -527,70 +534,6 @@ fun HomeScreen(
                             isLoading = uiState.isLoading,
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
                         )
-                    }
-
-                    // Insight Banner
-                    item(key = "insight_banner") {
-                        Surface(
-                            onClick = onNavigateToReports,
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = MoneyTrackerTheme.colors.insightAccent,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.home_insight_ready),
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 13.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.action_view),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 12.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                            }
-                        }
                     }
 
                     // Transactions Sticky Header
@@ -643,10 +586,15 @@ fun HomeScreen(
                     }
 
                     // Transactions List Grouped by Date with Daily Totals
-                    if (uiState.transactions.isEmpty()) {
+                    if (uiState.isLoading) {
+                        // Nothing yet: saying there are no transactions would only flash past.
+                    } else if (uiState.transactions.isEmpty()) {
                         item {
                             EmptyStateView(
-                                message = stringResource(R.string.home_empty_transactions)
+                                title = stringResource(R.string.empty_transactions_title),
+                                message = stringResource(R.string.home_empty_transactions),
+                                // Short screens leave little room between the header and the bar.
+                                topPadding = 4.dp
                             )
                         }
                     } else {
@@ -659,54 +607,35 @@ fun HomeScreen(
                                         else -> it.amount
                                     }
                                 }
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    if (index > 0) {
-                                        HorizontalDivider(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 20.dp)
-                                                .padding(top = 10.dp, bottom = 4.dp),
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                                            thickness = 1.dp
-                                        )
-                                    }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 24.dp, end = 24.dp, top = if (index > 0) 18.dp else 8.dp, bottom = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = dateGroup,
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
 
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 20.dp, end = 20.dp, top = if (index > 0) 4.dp else 8.dp, bottom = 6.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = dateGroup,
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontWeight = FontWeight.Medium,
-                                                fontSize = 12.sp
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-
-                                        val formattedDayTotal = CurrencyFormatter.formatRupiah(if (dayTotal < 0) -dayTotal else dayTotal)
-                                        Text(
-                                            text = stringResource(R.string.home_daily_total_format, formattedDayTotal),
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
+                                    DayNetAmount(dayTotal)
                                 }
                             }
 
-                            items(
+                            itemsIndexed(
                                 items = transactionsInGroup,
-                                key = { it.id }
-                            ) { transaction ->
+                                key = { _, it -> it.id }
+                            ) { row, transaction ->
                                 ModernTransactionCard(
                                     transaction = transaction,
-                                    onClick = { selectedTransactionForDetail = transaction }
+                                    onClick = { selectedTransactionForDetail = transaction },
+                                    first = row == 0,
+                                    last = row == transactionsInGroup.lastIndex
                                 )
                             }
                         }
@@ -716,23 +645,24 @@ fun HomeScreen(
         }
 
         // Pinned Home TopBar (slides together with HomeScreen during HorizontalPager swipe)
-        GlobalTopBar(
-            months = months,
-            selectedMonth = selectedMonth,
-            onMonthSelected = onMonthSelected,
-            onSettingsClick = onSettingsClick,
-            onNotificationClick = onNotificationClick,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .zIndex(10f)
-        )
+        CompositionLocalProvider(LocalGlassBackdrop provides pageBackdrop) {
+            GlobalTopBar(
+                months = months,
+                selectedMonth = selectedMonth,
+                onMonthSelected = onMonthSelected,
+                onSettingsClick = onSettingsClick,
+                onNotificationClick = onNotificationClick,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .zIndex(10f)
+            )
+        }
     }
 
     // Transaction Detail Modal Bottom Sheet
     selectedTransactionForDetail?.let { transaction ->
         TransactionDetailBottomSheet(
             transaction = transaction,
-            sheetState = detailSheetState,
             onDismiss = { selectedTransactionForDetail = null },
             onDeleteClick = {
                 selectedTransactionForDetail = null
@@ -760,6 +690,7 @@ fun HomeScreen(
             },
             confirmButton = {
                 TextButton(
+                    modifier = Modifier.liquidTouch(CircleShape),
                     onClick = {
                         viewModel.deleteTransaction(tx.id)
                         transactionToDelete = null
@@ -769,7 +700,7 @@ fun HomeScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { transactionToDelete = null }) {
+                TextButton(modifier = Modifier.liquidTouch(CircleShape), onClick = { transactionToDelete = null }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
@@ -795,11 +726,11 @@ fun BentoSummaryCards(
         // Income Bento Card
         Surface(
             modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(20.dp),
+            shape = SmoothShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
             border = BorderStroke(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
             )
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -837,12 +768,6 @@ fun BentoSummaryCards(
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                        modifier = Modifier.size(11.dp)
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -850,8 +775,8 @@ fun BentoSummaryCards(
                 AnimatedRupiahText(
                     targetValue = summary.totalIncome,
                     isLoading = isLoading,
-                    initialDelayMillis = 160L,
-                    initialDurationMillis = 1400,
+                    initialDelayMillis = 40L,
+                    initialDurationMillis = InitialCountMillis,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
@@ -866,11 +791,11 @@ fun BentoSummaryCards(
         // Expenses Bento Card
         Surface(
             modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(20.dp),
+            shape = SmoothShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
             border = BorderStroke(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
             )
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -908,12 +833,6 @@ fun BentoSummaryCards(
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                        modifier = Modifier.size(11.dp)
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -921,8 +840,8 @@ fun BentoSummaryCards(
                 AnimatedRupiahText(
                     targetValue = summary.totalExpense,
                     isLoading = isLoading,
-                    initialDelayMillis = 200L,
-                    initialDurationMillis = 1400,
+                    initialDelayMillis = 80L,
+                    initialDurationMillis = InitialCountMillis,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
@@ -953,7 +872,8 @@ private fun AnimatedRupiahText(
     style: TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
-    textAlign: TextAlign? = null
+    textAlign: TextAlign? = null,
+    masked: Boolean = false
 ) {
     val animatedAmount = rememberAnimatedAmount(
         targetValue = targetValue,
@@ -969,7 +889,7 @@ private fun AnimatedRupiahText(
         contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart
     ) {
         Text(
-            text = finalTargetText,
+            text = if (masked) com.aol.moneytracker.util.BalanceVisibility.Mask else finalTargetText,
             style = style,
             color = Color.Transparent,
             maxLines = 1,
@@ -978,7 +898,8 @@ private fun AnimatedRupiahText(
             modifier = Modifier.fillMaxWidth()
         )
         Text(
-            text = CurrencyFormatter.formatRupiah(animatedAmount),
+            text = if (masked) com.aol.moneytracker.util.BalanceVisibility.Mask
+            else CurrencyFormatter.formatRupiah(animatedAmount),
             style = style,
             color = color,
             maxLines = 1,
@@ -989,12 +910,15 @@ private fun AnimatedRupiahText(
     }
 }
 
+/** Short: the figures are what the app is opened for, so they should not be long in arriving. */
+private const val InitialCountMillis = 600
+
 @Composable
 private fun rememberAnimatedAmount(
     targetValue: Long,
     isLoading: Boolean = false,
-    initialDelayMillis: Long = 100L,
-    initialDurationMillis: Int = 1400,
+    initialDelayMillis: Long = 0L,
+    initialDurationMillis: Int = InitialCountMillis,
     updateDurationMillis: Int = 850
 ): Long {
     var hasPlayedInitial by rememberSaveable { mutableStateOf(false) }

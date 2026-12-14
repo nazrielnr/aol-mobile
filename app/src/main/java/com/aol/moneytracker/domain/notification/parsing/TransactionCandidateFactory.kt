@@ -78,9 +78,14 @@ object TransactionCandidateFactory {
                 amount = null,
                 description = unparsed.preview.take(60),
                 reference = null,
-                occurredAtMillis = notification.postedAtMillis
+                // No amount, so CandidateReconciler cannot fold reposts of an
+                // unreadable notification: bucket its time instead.
+                occurredAtMillis = notification.postedAtMillis / UNPARSED_REPOST_WINDOW_MILLIS *
+                    UNPARSED_REPOST_WINDOW_MILLIS
             ),
             createdAtMillis = createdAtMillis
         )
     }
+
+    private const val UNPARSED_REPOST_WINDOW_MILLIS = 5L * 60L * 1000L
 }

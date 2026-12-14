@@ -165,7 +165,16 @@ object NotificationTextAnalyzer {
         "cashback masuk",
         "cashback diterima",
         "incoming transfer",
-        "you received"
+        "you received",
+        "udah masuk",
+        "sudah masuk",
+        "telah menerima",
+        "baru saja menerima",
+        "berhasil menerima",
+        "diterima dari",
+        "kiriman dari",
+        "kamu terima",
+        "anda terima"
     )
 
     /** Explicit receipt phrases outrank a generic top-up mention. */
@@ -180,7 +189,16 @@ object NotificationTextAnalyzer {
         "dikreditkan ke rekening",
         "uang masuk",
         "incoming transfer",
-        "you received"
+        "you received",
+        "telah menerima",
+        "baru saja menerima",
+        "berhasil menerima",
+        "menerima transfer",
+        "menerima uang",
+        "diterima dari",
+        "kiriman dari",
+        "kamu terima",
+        "anda terima"
     )
 
     private val EXPENSE_SIGNALS = listOf(
@@ -198,7 +216,19 @@ object NotificationTextAnalyzer {
         "tarik tunai",
         "pengeluaran",
         "payment",
-        "you have paid"
+        "you have paid",
+        "udah dikirim",
+        "sudah dikirim",
+        "telah dikirim",
+        "kamu kirim",
+        "anda kirim",
+        "telah dibayar",
+        "udah dibayar",
+        "berhasil dibayar",
+        "pembayaran ke",
+        "bayar tagihan",
+        "transfer keluar",
+        "qris"
     )
 
     private val TRANSACTION_SIGNALS = (
@@ -238,6 +268,10 @@ object NotificationTextAnalyzer {
     private val FROM_PATTERN = Regex(
         """(?i)\b(?:dari|from)\s+([A-Za-z0-9][A-Za-z0-9 .&'’\-]{1,60})"""
     )
+    /** "Top up Rp10.000 via BCA ..." / "Top up via KROM": where top-up money came from. */
+    private val VIA_PATTERN = Regex(
+        """(?i)\b(?:via|melalui|dari)\s+([A-Za-z0-9][A-Za-z0-9 .&'’\-]{1,60})"""
+    )
     private val MERCHANT_PATTERN = Regex(
         """(?i)\b(?:merchant|toko|nama\s+merchant)\s*[:\-]\s*([A-Za-z0-9][A-Za-z0-9 .&'’\-]{1,60})"""
     )
@@ -269,6 +303,9 @@ object NotificationTextAnalyzer {
     private const val DATE_SANITY_FORWARD_MILLIS = 24L * 60L * 60L * 1000L
 
     private val DESCRIPTION_STOP_PHRASES = listOf(
+        " udah ",
+        " sudah ",
+        " telah ",
         " pada ",
         " tanggal ",
         " tgl ",
@@ -345,6 +382,15 @@ object NotificationTextAnalyzer {
         return containsAny(lower, TRANSACTION_SIGNALS) || containsAny(lower, extraSignals)
     }
 
+    private val COMPLETED_WORDS = listOf("berhasil", "sukses", "successful", "telah diproses")
+    private val TRANSACTION_NOUNS = listOf("transaksi", "pembayaran", "transfer", "transaction", "payment")
+
+    /** "Transaksi ... telah berhasil" style confirmation with no direction word. */
+    fun isCompletedTransaction(text: String): Boolean {
+        val lower = collapse(text).lowercase(Locale.ROOT)
+        return containsAny(lower, COMPLETED_WORDS) && containsAny(lower, TRANSACTION_NOUNS)
+    }
+
     fun detectDirection(
         text: String,
         extraExpenseSignals: List<String> = emptyList(),
@@ -377,7 +423,7 @@ object NotificationTextAnalyzer {
             ParsedDirection.INCOME ->
                 listOf(FROM_PATTERN, AT_PATTERN, MERCHANT_PATTERN)
             ParsedDirection.TRANSFER ->
-                listOf(FROM_PATTERN, TO_PATTERN, AT_PATTERN, MERCHANT_PATTERN)
+                listOf(FROM_PATTERN, VIA_PATTERN, TO_PATTERN, AT_PATTERN, MERCHANT_PATTERN)
             ParsedDirection.UNKNOWN ->
                 listOf(AT_PATTERN, TO_PATTERN, FROM_PATTERN, MERCHANT_PATTERN)
         }

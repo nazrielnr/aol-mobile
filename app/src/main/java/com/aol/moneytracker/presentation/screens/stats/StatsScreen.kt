@@ -1,15 +1,18 @@
 package com.aol.moneytracker.presentation.screens.stats
 
-import androidx.compose.animation.AnimatedVisibility
+import com.aol.moneytracker.presentation.components.SmoothShape
+import com.aol.moneytracker.presentation.components.HeaderHeight
+import com.aol.moneytracker.presentation.components.ControlHeight
+import androidx.compose.runtime.CompositionLocalProvider
+import com.aol.moneytracker.presentation.components.LocalGlassBackdrop
+import com.aol.moneytracker.presentation.components.rememberGlassBackdrop
+import com.aol.moneytracker.presentation.components.glassBackdrop
+import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -28,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -40,10 +42,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.automirrored.filled.TrendingDown
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material3.Icon
@@ -59,13 +57,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,14 +84,29 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.pluralStringResource
+import com.aol.moneytracker.presentation.components.ButtonGroupGap
+import com.aol.moneytracker.presentation.components.GroupEndShape
+import com.aol.moneytracker.presentation.components.GroupStartShape
+import com.aol.moneytracker.presentation.components.SummaryToggleCard
+import com.aol.moneytracker.util.MonthPeriodOptions
+import java.time.YearMonth
+import kotlin.math.roundToInt
+import com.aol.moneytracker.presentation.components.LiquidSwitcher
 
 /**
- * Modern Financial Analytics & Stats Screen:
- * - Transparent TopBar & StatusBar area with TopFadeScrim gradient (matching bottom nav scrim)
- * - Semi-kotak donut segments (CornerPathEffect rounded fillets, clean 4.5-degree spacing, NO outline borders)
- * - Fluid spring transitions: selected segment expands outward, shrinks back on deselect
- * - Tap anywhere on screen / background to dismiss active selection
- * - Rounded cards with clipped ripples (zero square bleed)
+ * The report: what went out and what came in for the chosen period, one of them broken down by
+ * category as a chart and as a list.
  */
 @Composable
 fun StatsScreen(
@@ -105,209 +117,123 @@ fun StatsScreen(
     onMonthSelected: (String) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
 
-    var selectedType by remember { mutableStateOf(TransactionType.EXPENSE) }
-    var isDonutView by remember { mutableStateOf(true) }
+    var selectedType by rememberSaveable { mutableStateOf(TransactionType.EXPENSE) }
+    var isDonutView by rememberSaveable { mutableStateOf(true) }
     var selectedCategoryId by remember { mutableStateOf<String?>(null) }
 
+    // The pill carries the month's name; this is the month behind it, or null for all of them.
+    val language by LanguageManager.currentLanguage.collectAsState()
+    val period = remember(selectedMonth, language) {
+        MonthPeriodOptions.recentMonths(YearMonth.now(), 12, language.locale)
+            .firstOrNull { it.label == selectedMonth }
+            ?.let { YearMonth.parse(it.key) }
+    }
+    LaunchedEffect(period) {
+        selectedCategoryId = null
+        viewModel.setPeriod(period)
+    }
+
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topBarHeight = 52.dp
+    val topBarHeight = HeaderHeight
     val topScrimHeight = statusBarHeight + topBarHeight + 48.dp
     val listState = rememberLazyListState()
 
-    val currentCategories = if (selectedType == TransactionType.EXPENSE) {
-        uiState.expenseCategories
-    } else {
-        uiState.incomeCategories
+    val isExpense = selectedType == TransactionType.EXPENSE
+    val categories = if (isExpense) uiState.expenseCategories else uiState.incomeCategories
+    val total = if (isExpense) uiState.summary.totalExpense else uiState.summary.totalIncome
+
+    fun toggleCategory(id: String) {
+        selectedCategoryId = id.takeIf { selectedCategoryId != id }
     }
 
-    val totalAmount = if (selectedType == TransactionType.EXPENSE) {
-        uiState.summary.totalExpense
-    } else {
-        uiState.summary.totalIncome
-    }
+    val pageBackdrop = rememberGlassBackdrop()
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .pointerInput(Unit) {
-                // Tapping anywhere on the screen background deselects the active segment
-                detectTapGestures {
-                    selectedCategoryId = null
-                }
-            }
+            // A tap on the page itself lets go of the chosen category.
+            .pointerInput(Unit) { detectTapGestures { selectedCategoryId = null } }
     ) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .glassBackdrop(pageBackdrop, MaterialTheme.colorScheme.background),
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
-                top = statusBarHeight + topBarHeight + 12.dp,
+                top = statusBarHeight + topBarHeight + 8.dp,
                 bottom = 135.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            )
         ) {
-            // 1. REPORT HEADER ROW (Type Pill Action Dropdown & Chart View Toggle)
-            item(key = "report_header") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AppDropdownMenu(
-                        items = TransactionType.entries,
-                        selectedItem = selectedType,
-                        onItemSelected = { newType ->
-                            selectedType = newType
-                            selectedCategoryId = null
-                        },
-                        dropdownName = "StatsTypeDropdown",
-                        itemLabel = { context.getString(it.labelRes) },
-                        itemIcon = { type, isSelected ->
-                            val typeIcon = when (type) {
-                                TransactionType.EXPENSE -> Icons.AutoMirrored.Filled.TrendingDown
-                                TransactionType.INCOME -> Icons.AutoMirrored.Filled.TrendingUp
-                            }
-
-                            val iconTint = when {
-                                isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
-                                type == TransactionType.INCOME -> MoneyTrackerTheme.colors.income
-                                else -> MaterialTheme.colorScheme.error
-                            }
-
-                            Icon(
-                                imageVector = typeIcon,
-                                contentDescription = null,
-                                tint = iconTint,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        triggerLeadingIcon = null,
-                        triggerShape = CircleShape,
-                        triggerHeight = 38.dp,
-                        triggerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        triggerBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                        menuAlignment = Alignment.TopStart,
-                        menuWidth = 175.dp
-                    )
-
-                    // Bar vs Donut Chart View Toggle Pill
-                    ChartViewToggle(
-                        isDonutView = isDonutView,
-                        onToggle = { isDonutView = it }
-                    )
-                }
-            }
-
-            // 3. CHART VISUALIZATION (Semi-Kotak Donut Chart or Bar Chart)
-            item(key = "chart_visualizer") {
-                if (currentCategories.isEmpty()) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
-                    ) {
-                        EmptyStateView(
-                            message = if (selectedType == TransactionType.EXPENSE) {
-                                stringResource(R.string.stats_empty_expense)
-                            } else {
-                                stringResource(R.string.stats_empty_income)
-                            }
-                        )
-                    }
-                } else {
-                    if (isDonutView) {
-                        ModernDonutChart(
-                            categories = currentCategories,
-                            totalAmount = totalAmount,
-                            isExpense = selectedType == TransactionType.EXPENSE,
-                            selectedCategoryId = selectedCategoryId,
-                            onCategorySelect = { catId ->
-                                selectedCategoryId = if (selectedCategoryId == catId) null else catId
-                            },
-                            onDeselect = {
+            item(key = "summary") {
+                // Shared, so the two halves stay the same size when a large amount has to shrink.
+                val amountSize = remember(uiState.summary) { mutableFloatStateOf(17f) }
+                Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupGap)) {
+                    listOf(TransactionType.EXPENSE, TransactionType.INCOME).forEach { type ->
+                        val expense = type == TransactionType.EXPENSE
+                        SummaryToggleCard(
+                            title = stringResource(type.labelRes),
+                            amount = if (expense) uiState.summary.totalExpense
+                            else uiState.summary.totalIncome,
+                            amountSize = amountSize,
+                            accentColor = if (expense) MaterialTheme.colorScheme.error
+                            else MoneyTrackerTheme.colors.income,
+                            shape = if (expense) GroupStartShape else GroupEndShape,
+                            selected = selectedType == type,
+                            onClick = {
+                                selectedType = type
                                 selectedCategoryId = null
-                            }
-                        )
-                    } else {
-                        ModernBarChart(
-                            categories = currentCategories,
-                            totalAmount = totalAmount,
-                            isExpense = selectedType == TransactionType.EXPENSE,
-                            selectedCategoryId = selectedCategoryId,
-                            onCategorySelect = { catId ->
-                                selectedCategoryId = if (selectedCategoryId == catId) null else catId
-                            }
+                            },
+                            modifier = Modifier.weight(1f),
+                            // Both figures are part of the report, so neither fades far.
+                            restingAlpha = 0.75f
                         )
                     }
                 }
             }
 
-            // 4. "ALL EXPENSES" / "ALL INCOME" SECTION HEADER
-            item(key = "all_items_header") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp, bottom = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (selectedType == TransactionType.EXPENSE) {
-                            stringResource(R.string.stats_all_expenses)
-                        } else {
-                            stringResource(R.string.stats_all_income)
-                        },
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp
+            if (!uiState.isLoading && categories.isEmpty()) {
+                item(key = "empty") {
+                    Spacer(Modifier.height(32.dp))
+                    EmptyStateView(
+                        title = stringResource(
+                            if (isExpense) R.string.empty_expense_title else R.string.empty_income_title
                         ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        message = stringResource(
+                            if (isExpense) R.string.stats_empty_expense else R.string.stats_empty_income
+                        )
                     )
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(R.string.stats_total_label) + "  ",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = CurrencyFormatter.formatRupiah(totalAmount),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
                 }
-            }
+            } else if (categories.isNotEmpty()) {
+                item(key = "chart") {
+                    ChartCard(
+                        categories = categories,
+                        total = total,
+                        isExpense = isExpense,
+                        isDonutView = isDonutView,
+                        onViewChange = { isDonutView = it },
+                        selectedCategoryId = selectedCategoryId,
+                        onCategorySelect = ::toggleCategory,
+                        onDeselect = { selectedCategoryId = null },
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                }
 
-            // 5. DETAILED CATEGORY BREAKDOWN CARDS
-            itemsIndexed(
-                items = currentCategories,
-                key = { _, stat -> stat.categoryId }
-            ) { _, stat ->
-                val categoryColor = getCategoryColor(stat.categoryId)
-                val isSelected = selectedCategoryId == stat.categoryId
-
-                CategoryBreakdownCard(
-                    stat = stat,
-                    color = categoryColor,
-                    isSelected = isSelected,
-                    type = selectedType,
-                    onClick = {
-                        selectedCategoryId = if (isSelected) null else stat.categoryId
-                    }
-                )
+                // One list reads as one block, like the history: round outside, tight between rows.
+                itemsIndexed(categories, key = { _, stat -> stat.categoryId }) { index, stat ->
+                    CategoryRow(
+                        stat = stat,
+                        color = getCategoryColor(stat.categoryId),
+                        isSelected = selectedCategoryId == stat.categoryId,
+                        type = selectedType,
+                        first = index == 0,
+                        last = index == categories.lastIndex,
+                        onClick = { toggleCategory(stat.categoryId) }
+                    )
+                }
             }
         }
 
@@ -318,18 +244,21 @@ fun StatsScreen(
                 .align(Alignment.TopCenter)
                 .zIndex(5f),
             height = topScrimHeight,
-            isScrolled = listState.canScrollBackward
+            isScrolled = listState.canScrollBackward,
+            backdrop = pageBackdrop
         )
 
         // Stats TopBar (slides together with StatsScreen during pager swipe)
-        StatsTopBar(
-            months = months,
-            selectedMonth = selectedMonth,
-            onMonthSelected = onMonthSelected,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .zIndex(10f)
-        )
+        CompositionLocalProvider(LocalGlassBackdrop provides pageBackdrop) {
+            StatsTopBar(
+                months = months,
+                selectedMonth = selectedMonth,
+                onMonthSelected = onMonthSelected,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .zIndex(10f)
+            )
+        }
     }
 }
 
@@ -344,15 +273,17 @@ fun StatsTopBar(
     onMonthSelected: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = Color.Transparent
+    // Not a Surface, which would clip a tugged button. It still keeps touches off what lies under.
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {}
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .height(52.dp)
+                .height(HeaderHeight)
                 .padding(horizontal = 20.dp)
         ) {
             Row(
@@ -364,10 +295,15 @@ fun StatsTopBar(
                     text = stringResource(R.string.stats_title),
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp,
+                        // The longest title and the period pill only both fit at full size on wider phones.
+                        fontSize = if (LocalConfiguration.current.screenWidthDp < 400) 20.sp else 23.sp,
                         letterSpacing = (-0.3).sp
                     ),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // The title gives way, never the period pill.
+                    modifier = Modifier.weight(1f, fill = false)
                 )
 
                 if (months.isNotEmpty()) {
@@ -376,8 +312,9 @@ fun StatsTopBar(
                         selectedItem = selectedMonth,
                         onItemSelected = onMonthSelected,
                         dropdownName = "StatsMonthDropdown",
+                        glassTrigger = true,
                         triggerShape = CircleShape,
-                        triggerHeight = 38.dp,
+                        triggerHeight = ControlHeight,
                         triggerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         triggerBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
                         modifier = Modifier
@@ -388,57 +325,312 @@ fun StatsTopBar(
     }
 }
 
-/**
- * Chart View Toggle: Bar Chart vs Donut Chart
- */
+/** Bars or donut, chosen like a tab of the bottom navigation. */
 @Composable
-fun ChartViewToggle(
+private fun ChartViewToggle(
     isDonutView: Boolean,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val icons = listOf(Icons.Rounded.BarChart, Icons.Rounded.PieChart)
+    LiquidSwitcher(
+        descriptions = listOf(
+            stringResource(R.string.cd_bar_chart),
+            stringResource(R.string.cd_donut_chart)
+        ),
+        selectedIndex = if (isDonutView) 1 else 0,
+        onSelect = { onToggle(it == 1) },
+        surface = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = modifier.width(74.dp),
+        height = 38.dp,
+        round = true,
+        dropColor = MaterialTheme.colorScheme.primary,
+        onDropColor = MaterialTheme.colorScheme.onPrimary
+    ) { index, color ->
+        Icon(
+            imageVector = icons[index],
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(19.dp)
+        )
+    }
+}
+
+private val ChartHeight = 224.dp
+
+/** How many categories a chart can tell apart; beyond that the smallest are drawn as one. */
+private const val MaxSlices = 8
+
+/** The chart of the chosen type. Its header names what the figure below it stands for. */
+@Composable
+private fun ChartCard(
+    categories: List<CategoryStat>,
+    total: Long,
+    isExpense: Boolean,
+    isDonutView: Boolean,
+    onViewChange: (Boolean) -> Unit,
+    selectedCategoryId: String?,
+    onCategorySelect: (String) -> Unit,
+    onDeselect: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val otherId = if (isExpense) "other_expense" else "other_income"
+    val otherName = stringResource(Category.getCategoryNameRes(otherId))
+    val slices = remember(categories, otherId, otherName) {
+        if (categories.size <= MaxSlices) {
+            categories
+        } else {
+            val top = categories.filter { it.categoryId != otherId }.take(MaxSlices - 1)
+            val rest = categories - top.toSet()
+            top + CategoryStat(
+                categoryId = otherId,
+                categoryName = otherName,
+                totalAmount = rest.sumOf { it.totalAmount },
+                count = rest.sumOf { it.count },
+                percentageOfTotal = rest.sumOf { it.percentageOfTotal.toDouble() }.toFloat()
+            )
+        }
+    }
+    val selected = slices.firstOrNull { it.categoryId == selectedCategoryId }
+        ?: categories.firstOrNull { it.categoryId == selectedCategoryId }
+
+    // The chart draws itself in, and again when it is shown the other way or for another period.
+    val reveal = remember(categories, isDonutView) { Animatable(0f) }
+    LaunchedEffect(reveal) {
+        reveal.animateTo(1f, tween(durationMillis = 700, easing = FastOutSlowInEasing))
+    }
+
     Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+        modifier = modifier.fillMaxWidth(),
+        shape = SmoothShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     ) {
-        Row(
-            modifier = Modifier.padding(3.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Bar Chart Button
-            Surface(
-                onClick = { onToggle(false) },
-                shape = CircleShape,
-                color = if (!isDonutView) MaterialTheme.colorScheme.primary else Color.Transparent,
-                modifier = Modifier.size(34.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.BarChart,
-                        contentDescription = stringResource(R.string.cd_bar_chart),
-                        tint = if (!isDonutView) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
+        Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.stats_by_category),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                ChartViewToggle(isDonutView = isDonutView, onToggle = onViewChange)
             }
+            Spacer(Modifier.height(8.dp))
+            if (isDonutView) {
+                DonutChart(
+                    slices = slices,
+                    selected = selected,
+                    total = total,
+                    isExpense = isExpense,
+                    reveal = { reveal.value },
+                    onCategorySelect = onCategorySelect,
+                    onDeselect = onDeselect
+                )
+            } else {
+                BarChart(
+                    slices = slices,
+                    selected = selected,
+                    total = total,
+                    isExpense = isExpense,
+                    reveal = { reveal.value },
+                    onCategorySelect = onCategorySelect
+                )
+            }
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.width(2.dp))
+/** What the chart is currently about: the chosen category, or the whole period. */
+@Composable
+private fun ChartFigure(selected: CategoryStat?, total: Long, isExpense: Boolean) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = if (selected != null) {
+                stringResource(Category.getCategoryNameRes(selected.categoryId)) +
+                    " · " + formatPercent(selected.percentageOfTotal)
+            } else {
+                stringResource(
+                    if (isExpense) R.string.stats_total_expenses else R.string.stats_total_income
+                )
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        val value = CurrencyFormatter.formatRupiah(selected?.totalAmount ?: total)
+        // A long amount steps down until it fits inside the ring.
+        var size by remember(value) { mutableFloatStateOf(20f) }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = size.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false,
+            onTextLayout = { if (it.hasVisualOverflow && size > 12f) size -= 1f }
+        )
+    }
+}
 
-            // Donut Chart Button
-            Surface(
-                onClick = { onToggle(true) },
-                shape = CircleShape,
-                color = if (isDonutView) MaterialTheme.colorScheme.primary else Color.Transparent,
-                modifier = Modifier.size(34.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
+@Composable
+private fun DonutChart(
+    slices: List<CategoryStat>,
+    selected: CategoryStat?,
+    total: Long,
+    isExpense: Boolean,
+    reveal: () -> Float,
+    onCategorySelect: (String) -> Unit,
+    onDeselect: () -> Unit
+) {
+    val sum = slices.sumOf { it.totalAmount }.coerceAtLeast(1L)
+    val colors = MoneyTrackerTheme.colors
+    val select by rememberUpdatedState(onCategorySelect)
+    val deselect by rememberUpdatedState(onDeselect)
+    // How far each slice has swelled towards being the chosen one.
+    val swell = slices.map { stat ->
+        key(stat.categoryId) {
+            animateFloatAsState(
+                targetValue = if (stat.categoryId == selected?.categoryId) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
+                label = "slice"
+            )
+        }
+    }
+    val fade by animateFloatAsState(if (selected == null) 1f else 0.35f, label = "slice_fade")
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ChartHeight),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(
+            modifier = Modifier
+                .size(ChartHeight)
+                .pointerInput(slices) {
+                    detectTapGestures { tap ->
+                        val dx = tap.x - size.width / 2f
+                        val dy = tap.y - size.height / 2f
+                        val distance = sqrt(dx * dx + dy * dy)
+                        val outer = minOf(size.width, size.height) / 2f
+                        if (distance < outer - 36.dp.toPx() || distance > outer) {
+                            deselect()
+                            return@detectTapGestures
+                        }
+                        // Degrees clockwise from twelve o'clock, as the slices are laid out.
+                        val at = (Math.toDegrees(atan2(dy, dx).toDouble()).toFloat() + 450f) % 360f
+                        var end = 0f
+                        slices.firstOrNull { stat ->
+                            end += stat.totalAmount.toFloat() / sum * 360f
+                            at <= end
+                        }?.let { select(it.categoryId) }
+                    }
+                }
+        ) {
+            val outer = size.minDimension / 2f - 6.dp.toPx()
+            val inner = outer - 22.dp.toPx()
+            val gap = if (slices.size > 1) 3f else 0f
+            var angle = -90f
+
+            slices.forEachIndexed { index, stat ->
+                val sweep = stat.totalAmount.toFloat() / sum * 360f * reveal()
+                val grown = swell[index].value
+                val color = colors.categoryColor(stat.categoryId)
+                drawPath(
+                    path = buildRoundedSectorPath(
+                        center = center,
+                        innerR = inner - 2.dp.toPx() * grown,
+                        outerR = outer + 5.dp.toPx() * grown,
+                        startAngleDeg = angle + gap / 2f,
+                        sweepAngleDeg = (sweep - gap).coerceAtLeast(0.5f),
+                        cornerRadius = 5.dp.toPx()
+                    ),
+                    color = color.copy(alpha = (fade + (1f - fade) * grown).coerceIn(0f, 1f))
+                )
+                angle += sweep
+            }
+        }
+
+        Box(Modifier.width(ChartHeight - 80.dp), contentAlignment = Alignment.Center) {
+            ChartFigure(selected, total, isExpense)
+        }
+    }
+}
+
+/** The same figures as upright bars, side by side for comparing. */
+@Composable
+private fun BarChart(
+    slices: List<CategoryStat>,
+    selected: CategoryStat?,
+    total: Long,
+    isExpense: Boolean,
+    reveal: () -> Float,
+    onCategorySelect: (String) -> Unit
+) {
+    val largest = slices.maxOfOrNull { it.totalAmount }?.coerceAtLeast(1L) ?: 1L
+    val type = if (isExpense) TransactionType.EXPENSE else TransactionType.INCOME
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ChartHeight),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        ChartFigure(selected, total, isExpense)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(top = 8.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            slices.forEach { stat ->
+                val color = getCategoryColor(stat.categoryId)
+                val dimmed = selected != null && selected.categoryId != stat.categoryId
+                val alpha by animateFloatAsState(if (dimmed) 0.35f else 1f, label = "bar_alpha")
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onCategorySelect(stat.categoryId) }
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .width(20.dp),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .layout { measurable, constraints ->
+                                    val ratio = (stat.totalAmount.toFloat() / largest).coerceAtLeast(0.04f)
+                                    val height = (constraints.maxHeight * ratio * reveal()).roundToInt()
+                                    val bar = measurable.measure(
+                                        constraints.copy(minHeight = height, maxHeight = height)
+                                    )
+                                    layout(bar.width, height) { bar.place(0, 0) }
+                                }
+                                .graphicsLayer { this.alpha = alpha }
+                                .background(color, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Icon(
-                        imageVector = Icons.Rounded.PieChart,
-                        contentDescription = stringResource(R.string.cd_donut_chart),
-                        tint = if (isDonutView) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(19.dp)
+                        imageVector = getCategoryIcon(Category.findCategory(stat.categoryId, type).iconKey),
+                        contentDescription = stringResource(Category.getCategoryNameRes(stat.categoryId)),
+                        tint = color,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .graphicsLayer { this.alpha = alpha }
                     )
                 }
             }
@@ -446,288 +638,117 @@ fun ChartViewToggle(
     }
 }
 
-/**
- * Segmented Donut Chart component:
- * - Annular sectors with CornerPathEffect subtle corner rounding (semi-kotak, zero borders)
- * - 4.5-degree clean gap between categories
- * - Fluid spring scale transition when enlarging/shrinking
- * - Percentage badge only shown when a slice is pressed/selected
- * - Tap anywhere outside to dismiss
- */
-@Composable
-fun ModernDonutChart(
-    categories: List<CategoryStat>,
-    totalAmount: Long,
-    isExpense: Boolean,
-    selectedCategoryId: String?,
-    onCategorySelect: (String) -> Unit,
-    onDeselect: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val total = categories.sumOf { it.totalAmount }.coerceAtLeast(1L)
-    val otherLabel = stringResource(R.string.category_other_expense)
+private fun formatPercent(share: Float): String =
+    if (share < 0.1f) {
+        String.format(LanguageManager.getActiveLocale(), "%.1f%%", share * 100)
+    } else {
+        "${(share * 100).roundToInt()}%"
+    }
 
-    val animProgress by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-        label = "donut_draw"
+/** One category: what it is, what it came to, and its share of the total. */
+@Composable
+private fun CategoryRow(
+    stat: CategoryStat,
+    color: Color,
+    isSelected: Boolean,
+    type: TransactionType,
+    first: Boolean,
+    last: Boolean,
+    onClick: () -> Unit
+) {
+    val category = Category.findCategory(stat.categoryId, type)
+    val top = if (first) 22.dp else 6.dp
+    val bottom = if (last) 22.dp else 6.dp
+    val shape = if (top == bottom) SmoothShape(top) else RoundedCornerShape(top, top, bottom, bottom)
+    val share by animateFloatAsState(
+        targetValue = stat.percentageOfTotal,
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        label = "share"
+    )
+    val container by animateColorAsState(
+        targetValue = if (isSelected) {
+            color.copy(alpha = 0.1f).compositeOver(MaterialTheme.colorScheme.surfaceContainerLow)
+        } else MaterialTheme.colorScheme.surfaceContainerLow,
+        label = "row_container"
     )
 
-    // For clean, balanced slices matching reference design: Top 5 categories + Other
-    val displaySlices = remember(categories, otherLabel) {
-        if (categories.size <= 5) {
-            categories
-        } else {
-            val top = categories.take(4)
-            val remaining = categories.drop(4)
-            val otherAmount = remaining.sumOf { it.totalAmount }
-            val otherCount = remaining.sumOf { it.count }
-            val otherPercentage = remaining.sumOf { it.percentageOfTotal.toDouble() }.toFloat()
-            val otherStat = CategoryStat(
-                categoryId = "other",
-                categoryName = otherLabel,
-                totalAmount = otherAmount,
-                count = otherCount,
-                percentageOfTotal = otherPercentage
-            )
-            top + otherStat
-        }
-    }
-
-    val selectedCategory = remember(categories, displaySlices, selectedCategoryId) {
-        if (selectedCategoryId != null) {
-            categories.find { it.categoryId == selectedCategoryId }
-                ?: displaySlices.find { it.categoryId == selectedCategoryId }
-        } else {
-            null
-        }
-    }
-
-    val highlightAngleDegrees = remember(displaySlices, selectedCategoryId, total) {
-        var angle = -90f
-        var foundAngle = 45f
-        for (stat in displaySlices) {
-            val sweep = (stat.totalAmount.toFloat() / total.toFloat()) * 360f
-            if (stat.categoryId == selectedCategoryId) {
-                foundAngle = angle + (sweep / 2f)
-                break
-            }
-            angle += sweep
-        }
-        foundAngle
-    }
-    val appColors = MoneyTrackerTheme.colors
-
-    Box(
-        modifier = modifier
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = container,
+        border = BorderStroke(
+            1.dp,
+            if (isSelected) color else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+        ),
+        modifier = Modifier
             .fillMaxWidth()
-            .height(270.dp),
-        contentAlignment = Alignment.Center
+            .padding(vertical = 1.dp)
+            .liquidTouch(shape)
     ) {
-        Canvas(
-            modifier = Modifier
-                .size(240.dp)
-                .pointerInput(displaySlices, total) {
-                    detectTapGestures { tapOffset ->
-                        val w = size.width.toFloat()
-                        val h = size.height.toFloat()
-                        val centerOffset = Offset(w / 2f, h / 2f)
-                        val dx = tapOffset.x - centerOffset.x
-                        val dy = tapOffset.y - centerOffset.y
-                        val dist = sqrt(dx * dx + dy * dy)
-                        val outerRadiusPx = minOf(w, h) / 2f - 10.dp.toPx()
-                        val innerRadiusPx = outerRadiusPx - 28.dp.toPx()
-
-                        // Check if tap fell on the donut ring
-                        if (dist in (innerRadiusPx - 10.dp.toPx())..(outerRadiusPx + 14.dp.toPx())) {
-                            var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
-                            if (deg < -90f) deg += 360f
-                            val angleFromTop = (deg + 90f) % 360f
-
-                            var accAngle = 0f
-                            for (stat in displaySlices) {
-                                val sliceDeg = (stat.totalAmount.toFloat() / total.toFloat()) * 360f
-                                if (angleFromTop in accAngle..(accAngle + sliceDeg)) {
-                                    onCategorySelect(stat.categoryId)
-                                    return@detectTapGestures
-                                }
-                                accAngle += sliceDeg
-                            }
-                        } else {
-                            // Tapped center hole or outside -> deselect
-                            onDeselect()
-                        }
-                    }
-                }
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            val canvasSize = size.minDimension
-            val centerOffset = Offset(size.width / 2f, size.height / 2f)
-
-            val baseOuterR = canvasSize / 2f - 14.dp.toPx()
-            val thickness = 28.dp.toPx()
-            val baseInnerR = baseOuterR - thickness
-
-            var currentAngle = -90f // Start from 12 o'clock
-            val gapDeg = if (displaySlices.size > 1) 4.5f else 0f // Generous, clean gap between categories
-
-            val cornerRadiusPx = 5.dp.toPx()
-
-            displaySlices.forEach { stat ->
-                val sliceRatio = stat.totalAmount.toFloat() / total.toFloat()
-                val fullSweep = sliceRatio * 360f * animProgress
-
-                val isSelected = selectedCategoryId == stat.categoryId
-
-                // Fluid spring transition when expanding or shrinking
-                val expandR = if (isSelected) 6.dp.toPx() else 0f
-                val contractR = if (isSelected) 2.dp.toPx() else 0f
-                val outerR = baseOuterR + expandR
-                val innerR = baseInnerR - contractR
-
-                val effectiveSweep = (fullSweep - gapDeg).coerceAtLeast(0.5f)
-                val startAngle = currentAngle + (gapDeg / 2f)
-
-                val sliceColor = appColors.categoryColor(stat.categoryId)
-                val colorToDraw = if (selectedCategoryId != null && !isSelected) {
-                    sliceColor.copy(alpha = 0.45f)
-                } else {
-                    sliceColor
-                }
-
-                // Geometric Rounded Annular Sector:
-                // Produces a mathematically true, smooth circle arc with clean rounded rectangle corners
-                val sectorPath = buildRoundedSectorPath(
-                    center = centerOffset,
-                    innerR = innerR,
-                    outerR = outerR,
-                    startAngleDeg = startAngle,
-                    sweepAngleDeg = effectiveSweep,
-                    cornerRadius = cornerRadiusPx
-                )
-
-                drawPath(path = sectorPath, color = colorToDraw)
-
-                currentAngle += fullSweep
-            }
-        }
-
-        // Center Content of Donut (Icon, label, and amount centered)
-        val activeCategory = if (selectedCategoryId != null && selectedCategory != null) {
-            Category.findCategory(selectedCategory.categoryId, if (isExpense) TransactionType.EXPENSE else TransactionType.INCOME)
-        } else null
-
-        val iconColor = if (activeCategory != null) {
-            getCategoryColor(activeCategory.id)
-        } else {
-            MaterialTheme.colorScheme.primary
-        }
-
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .offset(y = (-8).dp)
-                .padding(horizontal = 30.dp)
-        ) {
-            // Category Icon in the center
-            Surface(
-                shape = CircleShape,
-                color = iconColor.copy(alpha = 0.16f),
-                modifier = Modifier.size(36.dp)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(color.copy(alpha = 0.16f), RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (activeCategory != null) {
-                            getCategoryIcon(activeCategory.iconKey)
-                        } else {
-                            if (isExpense) Icons.AutoMirrored.Filled.ReceiptLong else Icons.Default.AccountBalanceWallet
-                        },
-                        contentDescription = null,
-                        tint = iconColor,
-                        modifier = Modifier.size(19.dp)
+                Icon(
+                    imageVector = getCategoryIcon(category.iconKey),
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(Category.getCategoryNameRes(stat.categoryId)),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = CurrencyFormatter.formatRupiah(stat.totalAmount),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 8.dp)
                     )
                 }
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            val centerTitle = if (selectedCategoryId != null && selectedCategory != null) {
-                stringResource(Category.getCategoryNameRes(selectedCategory.categoryId))
-            } else {
-                if (isExpense) {
-                    stringResource(R.string.stats_total_expenses)
-                } else {
-                    stringResource(R.string.stats_total_income)
-                }
-            }
-
-            Text(
-                text = centerTitle,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 13.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            val displayAmount = if (selectedCategoryId != null && selectedCategory != null) {
-                selectedCategory.totalAmount
-            } else {
-                totalAmount
-            }
-
-            Text(
-                text = CurrencyFormatter.formatRupiah(displayAmount),
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        // Floating Percentage Badge: ONLY shown when a slice is pressed/selected!
-        AnimatedVisibility(
-            visible = selectedCategoryId != null && selectedCategory != null,
-            enter = fadeIn(tween(200)) + scaleIn(spring(stiffness = Spring.StiffnessMediumLow)),
-            exit = fadeOut(tween(150)) + scaleOut(tween(150))
-        ) {
-            if (selectedCategory != null) {
-                val percentageInt = (selectedCategory.percentageOfTotal * 100).toInt()
-                val rad = Math.toRadians(highlightAngleDegrees.toDouble())
-                val badgeRadius = 96.dp
-
-                val offsetX = (badgeRadius.value * cos(rad)).dp
-                val offsetY = (badgeRadius.value * sin(rad)).dp
-
-                Surface(
+                Spacer(Modifier.height(7.dp))
+                Box(
                     modifier = Modifier
-                        .offset(x = offsetX, y = offsetY)
-                        .shadow(8.dp, CircleShape),
-                    shape = CircleShape,
-                    color = appColors.chartBadgeContainer,
-                    border = BorderStroke(1.2.dp, appColors.chartBadgeBorder)
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(color.copy(alpha = 0.14f))
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "$percentageInt%",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp
-                            ),
-                            color = appColors.chartBadgeContent
-                        )
-                    }
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(share)
+                            .background(color, CircleShape)
+                    )
                 }
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    text = formatPercent(stat.percentageOfTotal) + " · " +
+                        pluralStringResource(R.plurals.stats_transaction_count, stat.count, stat.count),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -858,257 +879,4 @@ private fun buildRoundedSectorPath(
 
     path.close()
     return path
-}
-
-/**
- * Modern Bar Chart representation when user toggles to the Bar view
- */
-@Composable
-fun ModernBarChart(
-    categories: List<CategoryStat>,
-    totalAmount: Long,
-    isExpense: Boolean,
-    selectedCategoryId: String?,
-    onCategorySelect: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val topCategories = categories.take(5)
-    val maxAmount = topCategories.maxOfOrNull { it.totalAmount }?.coerceAtLeast(1L) ?: 1L
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(270.dp),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (isExpense) {
-                        stringResource(R.string.stats_bar_top_expense_title)
-                    } else {
-                        stringResource(R.string.stats_bar_top_income_title)
-                    },
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = stringResource(R.string.stats_categories_count_format, topCategories.size),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                )
-            }
-
-            // Vertical Bars
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(180.dp)
-                    .padding(top = 10.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                topCategories.forEach { stat ->
-                    val categoryColor = getCategoryColor(stat.categoryId)
-                    val ratio = (stat.totalAmount.toFloat() / maxAmount.toFloat()).coerceIn(0.08f, 1f)
-                    val isSelected = selectedCategoryId == stat.categoryId
-
-                    val animatedHeight by animateFloatAsState(
-                        targetValue = ratio,
-                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
-                        label = "bar_height"
-                    )
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = { onCategorySelect(stat.categoryId) }
-                            )
-                    ) {
-                        Text(
-                            text = "${(stat.percentageOfTotal * 100).toInt()}%",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp
-                            ),
-                            color = if (isSelected) categoryColor else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        // Animated Bar
-                        Box(
-                            modifier = Modifier
-                                .width(28.dp)
-                                .height((120 * animatedHeight).dp)
-                                .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                                .background(
-                                    if (isSelected) categoryColor else categoryColor.copy(alpha = 0.85f)
-                                )
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // Category Icon
-                        val category = Category.findCategory(
-                            stat.categoryId,
-                            if (isExpense) TransactionType.EXPENSE else TransactionType.INCOME
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(categoryColor.copy(alpha = 0.16f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = getCategoryIcon(category.iconKey),
-                                contentDescription = null,
-                                tint = categoryColor,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Category Breakdown Card:
- * - Uses Surface(onClick = onClick, shape = RoundedCornerShape(20.dp)) so ripple is 100% clipped inside rounded shape
- * - Vibrant category-tinted squircle icon
- * - Category name & percentage
- * - Formatted Amount & comparison pill ("+12% vs last month")
- * - Rounded horizontal progress bar
- */
-@Composable
-fun CategoryBreakdownCard(
-    stat: CategoryStat,
-    color: Color,
-    isSelected: Boolean,
-    type: TransactionType,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val category = Category.findCategory(stat.categoryId, type)
-    val localizedCategoryName = stringResource(Category.getCategoryNameRes(stat.categoryId))
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = stat.percentageOfTotal,
-        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
-        label = "card_progress_${stat.categoryId}"
-    )
-
-    // Using Surface(onClick = ...) natively clips the ripple to the 20.dp rounded shape (zero rectangular bleed)
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            width = if (isSelected) 1.5.dp else 1.dp,
-            color = if (isSelected) color else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
-        ),
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Squircle Icon Container (Vibrant & Category-colored)
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(color.copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = getCategoryIcon(category.iconKey),
-                        contentDescription = null,
-                        tint = color,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(14.dp))
-
-                // Name and Percentage of total
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = localizedCategoryName,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    val percentageFormatted = if (stat.percentageOfTotal < 0.1f) {
-                        String.format(LanguageManager.getActiveLocale(), "%.1f", stat.percentageOfTotal * 100)
-                    } else {
-                        "${(stat.percentageOfTotal * 100).toInt()}"
-                    }
-                    Text(
-                        text = stringResource(R.string.stats_percentage_of_total_format, percentageFormatted),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                // Amount
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = CurrencyFormatter.formatRupiah(stat.totalAmount),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Progress Bar Matching Category Color
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(animatedProgress)
-                        .clip(CircleShape)
-                        .background(color)
-                )
-            }
-        }
-    }
 }
