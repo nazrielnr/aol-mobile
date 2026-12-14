@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.home
 
+import androidx.compose.foundation.lazy.itemsIndexed
 import com.aol.moneytracker.presentation.components.HeaderHeight
 import com.aol.moneytracker.presentation.components.ControlHeight
 import androidx.compose.runtime.CompositionLocalProvider
@@ -52,7 +53,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,7 +68,6 @@ import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -407,12 +406,13 @@ fun HomeScreen(
 
             AnimatedRupiahText(
                 targetValue = uiState.summary.balance,
+                masked = com.aol.moneytracker.util.BalanceVisibility.hidden,
                 isLoading = uiState.isLoading,
                 initialDelayMillis = 100L,
                 initialDurationMillis = 1400,
                 style = MaterialTheme.typography.displayMedium.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 34.sp,
+                    fontSize = if (uiState.summary.balance >= 100_000_000L) 30.sp else 34.sp,
                     letterSpacing = (-0.5).sp,
                     fontFeatureSettings = "tnum"
                 ),
@@ -585,10 +585,15 @@ fun HomeScreen(
                     }
 
                     // Transactions List Grouped by Date with Daily Totals
-                    if (uiState.transactions.isEmpty()) {
+                    if (uiState.isLoading) {
+                        // Nothing yet: saying there are no transactions would only flash past.
+                    } else if (uiState.transactions.isEmpty()) {
                         item {
                             EmptyStateView(
-                                message = stringResource(R.string.home_empty_transactions)
+                                title = stringResource(R.string.empty_transactions_title),
+                                message = stringResource(R.string.home_empty_transactions),
+                                // Short screens leave little room between the header and the bar.
+                                topPadding = 4.dp
                             )
                         }
                     } else {
@@ -601,46 +606,35 @@ fun HomeScreen(
                                         else -> it.amount
                                     }
                                 }
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    if (index > 0) {
-                                        HorizontalDivider(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 20.dp)
-                                                .padding(top = 10.dp, bottom = 4.dp),
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                                            thickness = 1.dp
-                                        )
-                                    }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 24.dp, end = 24.dp, top = if (index > 0) 18.dp else 8.dp, bottom = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = dateGroup,
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
 
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 20.dp, end = 20.dp, top = if (index > 0) 4.dp else 8.dp, bottom = 6.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = dateGroup,
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontWeight = FontWeight.Medium,
-                                                fontSize = 12.sp
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-
-                                        DayNetAmount(dayTotal)
-                                    }
+                                    DayNetAmount(dayTotal)
                                 }
                             }
 
-                            items(
+                            itemsIndexed(
                                 items = transactionsInGroup,
-                                key = { it.id }
-                            ) { transaction ->
+                                key = { _, it -> it.id }
+                            ) { row, transaction ->
                                 ModernTransactionCard(
                                     transaction = transaction,
-                                    onClick = { selectedTransactionForDetail = transaction }
+                                    onClick = { selectedTransactionForDetail = transaction },
+                                    first = row == 0,
+                                    last = row == transactionsInGroup.lastIndex
                                 )
                             }
                         }
@@ -877,7 +871,8 @@ private fun AnimatedRupiahText(
     style: TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
-    textAlign: TextAlign? = null
+    textAlign: TextAlign? = null,
+    masked: Boolean = false
 ) {
     val animatedAmount = rememberAnimatedAmount(
         targetValue = targetValue,
@@ -893,7 +888,7 @@ private fun AnimatedRupiahText(
         contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart
     ) {
         Text(
-            text = finalTargetText,
+            text = if (masked) com.aol.moneytracker.util.BalanceVisibility.Mask else finalTargetText,
             style = style,
             color = Color.Transparent,
             maxLines = 1,
@@ -902,7 +897,8 @@ private fun AnimatedRupiahText(
             modifier = Modifier.fillMaxWidth()
         )
         Text(
-            text = CurrencyFormatter.formatRupiah(animatedAmount),
+            text = if (masked) com.aol.moneytracker.util.BalanceVisibility.Mask
+            else CurrencyFormatter.formatRupiah(animatedAmount),
             style = style,
             color = color,
             maxLines = 1,

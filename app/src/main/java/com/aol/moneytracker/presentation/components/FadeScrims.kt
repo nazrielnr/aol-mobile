@@ -53,6 +53,8 @@ import com.aol.moneytracker.R
 
 /**
  * Global Top Fade Gradient Scrim for edge-to-edge scrolling.
+ * - Given a [backdrop], what scrolls beneath is progressively blurred under a lighter tint
+ *   (Android 13 and up; older versions keep the solid fade).
  * - Hidden (`alpha = 0f`) at initial rest position (`isScrolled = false`) so top content is completely untouched.
  * - Smoothly fades in (`alpha = 1f`) as soon as scrolling begins (`isScrolled = true`), keeping the status bar
  *   and TopBar solid while feathering out seamlessly below the TopBar so scrolled content melts into the header.
@@ -62,7 +64,8 @@ fun TopFadeScrim(
     modifier: Modifier = Modifier,
     height: Dp = 112.dp,
     isScrolled: Boolean = true,
-    color: Color = MaterialTheme.colorScheme.background
+    color: Color = MaterialTheme.colorScheme.background,
+    backdrop: GlassBackdrop? = null
 ) {
     val fadeAlpha by animateFloatAsState(
         targetValue = if (isScrolled) 1f else 0f,
@@ -71,8 +74,18 @@ fun TopFadeScrim(
     )
 
     if (fadeAlpha > 0.005f) {
-        val brush = remember(color) {
-            Brush.verticalGradient(
+        val blurred = backdrop != null && SupportsProgressiveBlur
+        val brush = remember(color, blurred) {
+            // The blur already hides what is underneath, so the tint over it can be far thinner.
+            if (blurred) Brush.verticalGradient(
+                0.00f to color.copy(alpha = 0.86f),
+                0.30f to color.copy(alpha = 0.78f),
+                0.50f to color.copy(alpha = 0.60f),
+                0.66f to color.copy(alpha = 0.38f),
+                0.80f to color.copy(alpha = 0.18f),
+                0.91f to color.copy(alpha = 0.05f),
+                1.00f to Color.Transparent
+            ) else Brush.verticalGradient(
                 0.00f to color.copy(alpha = 1.00f),
                 0.35f to color.copy(alpha = 0.99f),
                 0.48f to color.copy(alpha = 0.95f),
@@ -90,6 +103,13 @@ fun TopFadeScrim(
                 .fillMaxWidth()
                 .height(height)
                 .graphicsLayer { alpha = fadeAlpha }
+                .then(
+                    if (backdrop != null && SupportsProgressiveBlur) {
+                        Modifier.progressiveBlur(backdrop)
+                    } else {
+                        Modifier
+                    }
+                )
                 .background(brush = brush)
         )
     }
@@ -229,7 +249,8 @@ fun UniversalSubScreenScaffold(
                 .fillMaxWidth()
                 .align(Alignment.TopCenter),
             height = topScrimHeight,
-            isScrolled = isScrolled
+            isScrolled = isScrolled,
+            backdrop = backdrop
         )
 
         TopAppBar(

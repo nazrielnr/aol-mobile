@@ -6,8 +6,10 @@ import com.aol.moneytracker.domain.model.FinancialSummary
 import com.aol.moneytracker.domain.model.Transaction
 import com.aol.moneytracker.domain.model.TransactionType
 import com.aol.moneytracker.domain.repository.TransactionRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 class TransactionRepositoryImpl(
@@ -17,7 +19,7 @@ class TransactionRepositoryImpl(
     override fun getAllTransactions(): Flow<List<Transaction>> {
         return dao.getAllTransactions().map { list ->
             list.map { it.toDomain() }
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     override fun getTransactionsByType(type: TransactionType): Flow<List<Transaction>> {

@@ -3,6 +3,7 @@ package com.aol.moneytracker.presentation.components
 import android.os.Build
 import android.view.ViewGroup
 import android.view.WindowManager
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -43,6 +45,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
 
 private val SheetCorner = 32.dp
@@ -65,7 +68,8 @@ internal fun IosSheet(
     Dialog(
         onDismissRequest = { state.dismiss() },
         properties = DialogProperties(
-            dismissOnBackPress = dismissible,
+            // Back is handled inside, so the sheet can follow the gesture.
+            dismissOnBackPress = false,
             dismissOnClickOutside = false,
             // Left on: switched off, Compose sizes the window to the content and it stops short of
             // the system bars. SheetWindow stretches it to the whole screen instead.
@@ -75,6 +79,17 @@ internal fun IosSheet(
     ) {
         val darkPage = containerColor.luminance() < 0.5f
         SheetWindow(darkPage)
+
+        PredictiveBackHandler(enabled = dismissible) { events ->
+            state.startDrag()
+            try {
+                events.collect { state.backBy(it.progress) }
+                state.dismiss()
+            } catch (e: CancellationException) {
+                state.cancelBack()
+                throw e
+            }
+        }
 
         LaunchedEffect(state) {
             snapshotFlow { state.sheetHeight }.first { it > 0f }
@@ -110,6 +125,11 @@ internal fun IosSheet(
                         .graphicsLayer {
                             // Waits with one pixel showing, so its first draw is paid for before it moves.
                             translationY = if (state.presented) state.dragOffset else size.height - 1f
+                            val scale =
+                                1f - StandardModalSheetDefaults.BackShrink * state.backProgress
+                            scaleX = scale
+                            scaleY = scale
+                            transformOrigin = TransformOrigin(0.5f, 1f)
                         }
                         // Carries the sheet's colour on below it, so a pull upwards shows no gap.
                         .drawBehind {

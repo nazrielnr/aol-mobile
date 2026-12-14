@@ -1,5 +1,14 @@
 package com.aol.moneytracker.presentation.screens.wallet
 
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import com.aol.moneytracker.presentation.components.TopFadeScrim
+import com.aol.moneytracker.presentation.components.glassBackdrop
+import com.aol.moneytracker.presentation.components.rememberGlassBackdrop
 import com.aol.moneytracker.presentation.components.joiningEndShape
 import com.aol.moneytracker.presentation.components.groupNudge
 import com.aol.moneytracker.presentation.components.ControlHeight
@@ -79,6 +88,7 @@ import androidx.compose.ui.unit.dp
 import android.view.HapticFeedbackConstants
 import com.aol.moneytracker.AddWalletActivity
 import com.aol.moneytracker.R
+import com.aol.moneytracker.presentation.components.EmptyStateView
 import com.aol.moneytracker.TransferWalletActivity
 import com.aol.moneytracker.domain.model.Transaction
 import com.aol.moneytracker.domain.model.TransactionType
@@ -90,7 +100,11 @@ import com.aol.moneytracker.presentation.components.WalletPassRatio
 import com.aol.moneytracker.presentation.components.WalletPassShape
 import com.aol.moneytracker.presentation.components.cardTilt
 import com.aol.moneytracker.presentation.components.liquidTouch
-import com.aol.moneytracker.util.CurrencyFormatter
+import com.aol.moneytracker.util.BalanceVisibility
+import android.content.Context
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.first
 import com.aol.moneytracker.util.DateFormatter
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
@@ -154,7 +168,7 @@ internal fun OpenWallet(
     onOpenIndex: (Int) -> Unit,
     lift: Animatable<Float, *>,
     collapse: HeaderCollapse,
-    transactions: List<Transaction>,
+    histories: Map<String, WalletDays>?,
     statusBarHeight: Dp,
     openTop: Dp,
     cardWidth: Dp,
@@ -220,28 +234,56 @@ internal fun OpenWallet(
         }
     }
 
-    // History: one page per wallet, sliding with the finger.
+    // History: one page per wallet, sliding with the finger. It runs on under the folded strip and
+    // the header, where the scrim below blurs it.
+    val historyBackdrop = rememberGlassBackdrop()
+    val listStates = remember { mutableStateMapOf<String, LazyListState>() }
+    // The pages to either side are only built once the card has landed, not while it flies.
+    var landed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { atRest }.first { it }
+        landed = true
+    }
     HorizontalPager(
         state = pager,
-        beyondViewportPageCount = 1,
+        beyondViewportPageCount = if (landed) 1 else 0,
         key = { wallets.getOrNull(it)?.id ?: it },
         modifier = Modifier
-            .padding(top = collapsedTop)
             .fillMaxSize()
             .offset { IntOffset(0, (collapse.range - collapse.px).roundToInt()) }
             .graphicsLayer {
                 alpha = ((lift.value - 0.7f) / 0.3f).coerceIn(0f, 1f)
                 translationY = 120.dp.toPx() * (1f - lift.value)
             }
+            // Until the card is fully folded, neither scrolled rows nor the backdrop's fill may show
+            // above the history's edge: both would cover the bottom of the card. So this has to come
+            // before glassBackdrop, to clip what that one draws.
+            .drawWithContent {
+                val edge = if (collapse.fraction >= 0.999f) 0f else collapsedTop.toPx()
+                clipRect(top = edge) { this@drawWithContent.drawContent() }
+            }
+            .glassBackdrop(historyBackdrop, MaterialTheme.colorScheme.background)
             .nestedScroll(connection)
     ) { page ->
         val id = wallets.getOrNull(page)?.id ?: return@HorizontalPager
+        val listState = rememberLazyListState()
+        SideEffect { listStates[id] = listState }
         WalletHistory(
             walletId = id,
-            transactions = transactions,
+            listState = listState,
+            topPadding = collapsedTop,
+            days = histories?.let { it[id].orEmpty() },
             onOpen = { if (atRest) onTransaction(it) }
         )
     }
+
+    val underStrip by remember(wallets) {
+        derivedStateOf {
+            collapse.fraction >= 0.999f &&
+                listStates[wallets.getOrNull(pager.currentPage)?.id]?.canScrollBackward == true
+        }
+    }
+    TopFadeScrim(height = collapsedTop + 40.dp, isScrolled = underStrip, backdrop = historyBackdrop)
 
     if (wallets.size > 1) {
         PageDots(
@@ -412,10 +454,13 @@ internal fun OpenWallet(
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(12.dp))
+                    val balance = BalanceVisibility.format(wallet.balance)
                     Text(
-                        text = if (wallet.isBalanceHidden) HiddenBalance
-                        else CurrencyFormatter.formatRupiah(wallet.balance),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        text = balance,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (balance.length > 12) 18.sp else 22.sp
+                        ),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1
                     )
@@ -428,6 +473,8 @@ internal fun OpenWallet(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // Keeps touches off the history that now runs beneath.
+            .pointerInput(Unit) {}
             .padding(top = statusBarHeight + 14.dp, start = 20.dp, end = 20.dp)
             .graphicsLayer { alpha = ((lift.value - 0.5f) * 2f).coerceIn(0f, 1f) },
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupGap)
@@ -469,11 +516,13 @@ internal fun OpenWallet(
             }
         }
         RoundButton(
-            icon = if (wallet.isBalanceHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+            icon = if (BalanceVisibility.hidden) Icons.Outlined.VisibilityOff
+            else Icons.Outlined.Visibility,
             label = stringResource(
-                if (wallet.isBalanceHidden) R.string.wallet_show_balance else R.string.wallet_hide_balance
+                if (BalanceVisibility.hidden) R.string.wallet_show_balance
+                else R.string.wallet_hide_balance
             ),
-            onClick = { WalletStateHolder.toggleBalanceVisibility(context, wallet.id) },
+            onClick = { BalanceVisibility.toggle(context) },
             shape = joiningEndShape(joined),
             nudge = groupNudge(GroupEndShape) * joined
         )
@@ -505,47 +554,58 @@ private fun PageDots(pager: PagerState, count: Int, modifier: Modifier = Modifie
     }
 }
 
+/** A wallet's history, newest first, as (day, rows). */
+internal typealias WalletDays = List<Pair<String, List<Transaction>>>
+
+/** Every wallet's history at once. A transfer shows on both of its sides. */
+internal fun walletHistories(
+    context: Context,
+    transactions: List<Transaction>
+): Map<String, WalletDays> {
+    val byWallet = HashMap<String, MutableList<Transaction>>()
+    transactions.sortedByDescending { it.dateMillis }.forEach { tx ->
+        val source = tx.walletId ?: TransactionWalletMeta.resolveNormal(context, tx).walletId
+        byWallet.getOrPut(source) { mutableListOf() }.add(tx)
+        val target = tx.toWalletId
+        if (target != null && target != source) {
+            byWallet.getOrPut(target) { mutableListOf() }.add(tx)
+        }
+    }
+    return byWallet.mapValues { (_, list) ->
+        list.groupBy { DateFormatter.formatDateGroup(it.dateMillis) }.toList()
+    }
+}
+
 @Composable
 private fun WalletHistory(
     walletId: String,
-    transactions: List<Transaction>,
+    listState: LazyListState,
+    topPadding: Dp,
+    days: WalletDays?,
     onOpen: (Transaction) -> Unit
 ) {
-    val context = LocalContext.current
-    val days = remember(walletId, transactions) {
-        transactions
-            .filter { tx ->
-                val source = tx.walletId ?: TransactionWalletMeta.resolveNormal(context, tx).walletId
-                source == walletId || tx.toWalletId == walletId
-            }
-            .sortedByDescending { it.dateMillis }
-            .groupBy { DateFormatter.formatDateGroup(it.dateMillis) }
-    }
-
     // A list even when empty, so that the card can still be folded away.
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 120.dp)
+        contentPadding = PaddingValues(top = topPadding, bottom = 120.dp)
     ) {
-        if (days.isEmpty()) {
+        // Null only while it is still being grouped.
+        if (days != null && days.isEmpty()) {
             item {
-                Text(
-                    text = stringResource(R.string.wallet_no_transactions),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillParentMaxSize()
-                        .padding(top = 36.dp)
+                EmptyStateView(
+                    title = stringResource(R.string.empty_transactions_title),
+                    message = stringResource(R.string.wallet_no_transactions),
+                    modifier = Modifier.fillParentMaxSize()
                 )
             }
         }
-        days.forEach { (day, list) ->
+        days?.forEach { (day, list) ->
             item(key = "day-$day") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 6.dp),
+                        .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
@@ -563,9 +623,14 @@ private fun WalletHistory(
                     )
                 }
             }
-            list.forEach { tx ->
+            list.forEachIndexed { index, tx ->
                 item(key = tx.id) {
-                    ModernTransactionCard(transaction = tx, onClick = { onOpen(tx) })
+                    ModernTransactionCard(
+                        transaction = tx,
+                        onClick = { onOpen(tx) },
+                        first = index == 0,
+                        last = index == list.lastIndex
+                    )
                 }
             }
         }

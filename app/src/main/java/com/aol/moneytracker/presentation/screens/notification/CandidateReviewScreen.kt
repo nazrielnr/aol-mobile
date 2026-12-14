@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.notification
 
+import com.aol.moneytracker.presentation.components.EmptyStateView
 import com.aol.moneytracker.presentation.components.ControlHeight
 import androidx.compose.ui.graphics.Color
 import com.aol.moneytracker.presentation.components.liquidTouch
@@ -230,31 +231,11 @@ private fun QueueHeader(pendingCount: Int) {
 
 @Composable
 private fun EmptyQueue() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 56.dp, bottom = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Inbox,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-            modifier = Modifier.size(56.dp)
-        )
-        Spacer(modifier = Modifier.height(14.dp))
-        Text(
-            text = stringResource(R.string.candidate_empty),
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = stringResource(R.string.candidate_empty_hint),
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
+    EmptyStateView(
+        title = stringResource(R.string.candidate_empty),
+        message = stringResource(R.string.candidate_empty_hint),
+        icon = Icons.Outlined.Inbox
+    )
 }
 
 @Composable

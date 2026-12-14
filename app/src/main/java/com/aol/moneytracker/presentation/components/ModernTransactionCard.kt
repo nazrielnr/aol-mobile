@@ -45,7 +45,9 @@ import com.aol.moneytracker.util.DateFormatter
 fun ModernTransactionCard(
     transaction: Transaction,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    first: Boolean = true,
+    last: Boolean = true
 ) {
     val context = LocalContext.current
     val isIncome = transaction.type == TransactionType.INCOME
@@ -60,17 +62,22 @@ fun ModernTransactionCard(
         TransactionWalletMeta.resolveNormal(context, transaction)
     } else null
 
+    // One day reads as one block: round outside, nearly square where rows meet.
+    val top = if (first) 22.dp else 6.dp
+    val bottom = if (last) 22.dp else 6.dp
+    val shape = RoundedCornerShape(top, top, bottom, bottom)
+
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
         ),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 5.dp).liquidTouch(RoundedCornerShape(18.dp))
+            .padding(horizontal = 20.dp, vertical = 1.dp).liquidTouch(shape)
     ) {
         Row(
             modifier = Modifier

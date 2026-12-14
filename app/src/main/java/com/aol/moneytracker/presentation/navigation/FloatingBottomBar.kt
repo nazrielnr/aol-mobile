@@ -18,11 +18,13 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.geometry.RoundRect
 import android.os.Build
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -96,6 +98,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -103,6 +106,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.floor
 import kotlin.math.sign
 import kotlin.math.sin
@@ -124,6 +128,37 @@ private val SideMargin = 16.dp
 private val BottomMargin = 14.dp
 private val MaxGroupWidth = 500.dp
 
+private val ArcItemSize = 58.dp
+/** How much the option under the finger swells. */
+private const val ArcHoverGrow = 0.18f
+
+/**
+ * Where the held menu's options sit, from the centre of the (+) button: up, up-left and left, in the
+ * order of the menu items. All stay clear above the capsule.
+ */
+private val ArcOffsets = listOf(
+    DpOffset(0.dp, (-132).dp),
+    DpOffset((-66).dp, (-114).dp),
+    DpOffset((-114).dp, (-66).dp)
+)
+
+/**
+ * The option a finger held at [fromButton] points to, by direction alone, so it need not land on the
+ * button itself. Null near the (+), which is how a choice is called off.
+ */
+fun Density.arcOptionAt(fromButton: Offset): Int? {
+    if (fromButton.getDistance() < 46.dp.toPx()) return null
+    val degrees = Math.toDegrees(atan2(-fromButton.y, fromButton.x).toDouble())
+    return when {
+        degrees < 0.0 && degrees > -165.0 -> null
+        degrees < 0.0 -> 2
+        degrees < 65.0 -> null
+        degrees < 105.0 -> 0
+        degrees < 135.0 -> 1
+        else -> 2
+    }
+}
+
 /** Tall enough for the open menu, so every glass body lives in the same liquid surface. */
 private val SurfaceHeight = 300.dp
 
@@ -132,6 +167,10 @@ private val MergeDistance = 16.dp
 private val DropletSeed = 34.dp
 /** A press shorter than this is a tap, which leaves the lens down. */
 private const val HoldToLiftMillis = 150L
+/** How far out a menu item must be before it takes taps. */
+private const val MenuItemReady = 0.85f
+/** Time between one menu item setting off and the next. */
+private const val MenuStaggerMillis = 22L
 
 private val TabGlide = spring<Float>(dampingRatio = 0.86f, stiffness = 260f)
 
@@ -164,6 +203,8 @@ fun FloatingBottomBar(
     isExpanded: Boolean = false,
     isMenuOpen: Boolean = false,
     menuItems: List<FabMenuItem> = emptyList(),
+    isArcOpen: Boolean = false,
+    arcHovered: Int? = null,
     onDragStart: () -> Unit = {},
     onDragMove: (Offset) -> Unit = {},
     onDragEnd: (Boolean) -> Unit = {}
@@ -211,7 +252,7 @@ fun FloatingBottomBar(
     }
     val expand by animateFloatAsState(
         targetValue = if (isExpanded) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 320f),
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 650f),
         label = "fabMorph"
     )
     val press by animateFloatAsState(
@@ -227,16 +268,43 @@ fun FloatingBottomBar(
             launch {
                 // Item nearest the button leaves first and returns last.
                 val order = if (isMenuOpen) itemProgress.lastIndex - index else index
-                delay(order * 38L)
+                // Turned round in mid-flight it goes straight away, or it would hang there waiting.
+                val atRest = progress.value == 0f || progress.value == 1f
+                if (atRest) delay(order * MenuStaggerMillis)
                 progress.animateTo(
                     if (isMenuOpen) 1f else 0f,
-                    if (isMenuOpen) spring(dampingRatio = 0.74f, stiffness = 230f)
-                    else spring(dampingRatio = 1f, stiffness = 420f),
+                    if (isMenuOpen) spring(dampingRatio = 0.76f, stiffness = 520f)
+                    else spring(dampingRatio = 1f, stiffness = 900f),
                     // Keeps the velocity of an interrupted flight.
                     initialVelocity = progress.velocity
                 )
             }
         }
+    }
+    // The held menu: droplets leaving the button for their places on the arc.
+    val arcProgress = remember { List(ArcOffsets.size) { Animatable(0f) } }
+    LaunchedEffect(isArcOpen) {
+        arcProgress.forEachIndexed { index, progress ->
+            launch {
+                if (isArcOpen && progress.value == 0f) delay(index * 18L)
+                progress.animateTo(
+                    if (isArcOpen) 1f else 0f,
+                    if (isArcOpen) spring(dampingRatio = 0.72f, stiffness = 600f)
+                    else spring(dampingRatio = 1f, stiffness = 1100f),
+                    initialVelocity = progress.velocity
+                )
+            }
+        }
+    }
+    val arcHover = List(ArcOffsets.size) { index ->
+        animateFloatAsState(
+            targetValue = if (arcHovered == index) 1f else 0f,
+            animationSpec = spring(dampingRatio = 0.6f, stiffness = 700f),
+            label = "arcHover"
+        )
+    }
+    val arcVisible by remember(arcProgress) {
+        derivedStateOf { arcProgress.any { it.value > 0.01f } }
     }
     val menuVisible by remember(itemProgress) {
         derivedStateOf { itemProgress.any { it.value > 0.01f } }
@@ -248,7 +316,7 @@ fun FloatingBottomBar(
     // The held arc has no items of its own here, so it opens the button on its own clock.
     val heldOpen by animateFloatAsState(
         targetValue = if (isExpanded && !isMenuOpen) 1f else 0f,
-        animationSpec = tween(220),
+        animationSpec = tween(160),
         label = "fabHeldOpen"
     )
     // How far the button has given its colour away: it follows the items, so the blue returns only
@@ -375,6 +443,26 @@ fun FloatingBottomBar(
                         GlassShape(pill, pill.height / 2f, pillTint),
                         GlassShape(fab, fabRadius, lerp(fabColor, Color.White, 0.16f * press.coerceIn(0f, 1f)))
                     )
+                    arcProgress.forEachIndexed { index, progress ->
+                        val p = progress.value
+                        val item = menuItems.getOrNull(index)
+                        if (item != null && p > 0.01f) {
+                            val to = ArcOffsets[index]
+                            val center = fab.center + Offset(to.x.toPx(), to.y.toPx()) * p
+                            val hover = arcHover[index].value
+                            val seed = DropletSeed.toPx()
+                            val across = (seed + (ArcItemSize.toPx() - seed) * p) * (1f + ArcHoverGrow * hover)
+                            shapes += GlassShape(
+                                Rect(Offset(center.x - across / 2f, center.y - across / 2f), Size(across, across)),
+                                across / 2f,
+                                lerp(
+                                    lerp(fabColor, menuTint, p.coerceIn(0f, 1f)),
+                                    item.contentColor.copy(alpha = 0.94f),
+                                    hover.coerceIn(0f, 1f)
+                                )
+                            )
+                        }
+                    }
                     itemProgress.forEachIndexed { index, progress ->
                         val p = progress.value
                         val target = itemBounds[index]
@@ -397,7 +485,7 @@ fun FloatingBottomBar(
                     // capsule and the button keep their own clean outlines.
                     val barMoving = maxOf(1f - splitValue, abs(pull.value.x) / MaxPullX.toPx())
                         .coerceIn(0f, 1f)
-                    val menuMoving = (itemProgress.maxOfOrNull { 4f * it.value * (1f - it.value) } ?: 0f)
+                    val menuMoving = ((itemProgress + arcProgress).maxOfOrNull { 4f * it.value * (1f - it.value) } ?: 0f)
                         .coerceIn(0f, 1f)
                     fun reach(moving: Float) = 1.dp.toPx() + (MergeDistance - 1.dp).toPx() * moving
                     // The capsule is no part of the menu, so the menu's motion does not pull at it.
@@ -419,7 +507,7 @@ fun FloatingBottomBar(
                             blur = lerpDp(
                                 GlassBlur,
                                 GlassMenuBlur,
-                                (itemProgress.maxOfOrNull { it.value } ?: 0f).coerceIn(0f, 1f)
+                                ((itemProgress + arcProgress).maxOfOrNull { it.value } ?: 0f).coerceIn(0f, 1f)
                             )
                         )
                     }
@@ -700,6 +788,83 @@ fun FloatingBottomBar(
             )
         }
 
+        // The held menu's icons and the name of the option under the finger.
+        if (isArcOpen || arcVisible) {
+            menuItems.take(ArcOffsets.size).forEachIndexed { index, item ->
+                val to = ArcOffsets[index]
+                val ready by remember(index, arcProgress) {
+                    derivedStateOf { arcProgress[index].value > MenuItemReady }
+                }
+                val tint by animateColorAsState(
+                    targetValue = if (arcHovered == index) item.containerColor else item.contentColor,
+                    animationSpec = tween(120),
+                    label = "arcTint"
+                )
+                Box(
+                    modifier = Modifier
+                        .offset(
+                            x = fabLeft + FabSize / 2 - ArcItemSize / 2 + to.x,
+                            y = fabTop + FabSize / 2 - ArcItemSize / 2 + to.y
+                        )
+                        .size(ArcItemSize)
+                        .graphicsLayer {
+                            val p = arcProgress[index].value
+                            translationX = -to.x.toPx() * (1f - p)
+                            translationY = -to.y.toPx() * (1f - p)
+                            alpha = ((p - 0.3f) / 0.6f).coerceIn(0f, 1f)
+                            val zoom = (0.7f + 0.3f * p) * (1f + ArcHoverGrow * arcHover[index].value)
+                            scaleX = zoom
+                            scaleY = zoom
+                        }
+                        .clip(CircleShape)
+                        .semantics { contentDescription = item.label }
+                        .then(
+                            if (isArcOpen && ready) Modifier.clickable(onClick = item.onClick)
+                            else Modifier
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .graphicsLayer { alpha = 1f - arcHover[index].value.coerceIn(0f, 1f) }
+                            .clip(CircleShape)
+                            .drawBehind { drawRect(item.containerColor) }
+                    )
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+
+            // One name, above the arc, where the thumb never covers it.
+            val named = arcHovered?.let { menuItems.getOrNull(it) }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = endInset, bottom = BottomMargin + PillHeight / 2 + 176.dp)
+                    .graphicsLayer {
+                        val p = arcProgress.first().value.coerceIn(0f, 1f)
+                        alpha = p
+                        translationY = 12.dp.toPx() * (1f - p)
+                    }
+                    .clip(CircleShape)
+                    .background(colors.surfaceContainerHighest.copy(alpha = 0.96f))
+                    .padding(horizontal = 16.dp, vertical = 9.dp)
+            ) {
+                Text(
+                    text = named?.label ?: stringResource(R.string.speed_dial_hint),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = if (named != null) FontWeight.Bold else FontWeight.Medium
+                    ),
+                    color = if (named != null) colors.onSurface else colors.onSurfaceVariant
+                )
+            }
+        }
+
         // Menu contents; their glass is drawn by the shared surface above.
         if (isMenuOpen || menuVisible) {
             Column(
@@ -710,6 +875,11 @@ fun FloatingBottomBar(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 menuItems.forEachIndexed { index, item ->
+                    // Items set off from on top of the (+) button. Until one is nearly in place it
+                    // takes no taps, so a second tap on the button does not land on Voice.
+                    val ready by remember(index, itemProgress) {
+                        derivedStateOf { (itemProgress.getOrNull(index)?.value ?: 0f) > MenuItemReady }
+                    }
                     // The outer box reports the resting position; only the inner row moves.
                     Box(
                         modifier = Modifier.onGloballyPositioned { coords ->
@@ -744,7 +914,11 @@ fun FloatingBottomBar(
                                     }
                                 }
                                 .clip(CircleShape)
-                                .clickable(enabled = isMenuOpen, onClick = item.onClick)
+                                // Left off, not disabled: a disabled one still swallows the touch.
+                                .then(
+                                    if (isMenuOpen && ready) Modifier.clickable(onClick = item.onClick)
+                                    else Modifier
+                                )
                                 .padding(start = 10.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {

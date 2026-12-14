@@ -4,9 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -85,7 +83,7 @@ import kotlinx.coroutines.launch
  * Global Modal Bottom Sheet defaults & state architecture ported from Amaya reference:
  * - Locked body scroll (`blockBottomSheetBodyDrag`) so inner scrolling never accidentally drags the sheet
  * - Custom draggable handle & header with spring settle & velocity dismissal
- * - Native Predictive Back support (`ModalBottomSheetProperties(shouldDismissOnBackPress = dismissible)`)
+ * - Predictive back: the sheet follows the back gesture and springs back if it is let go
  * - Responsive top corner animation when reaching the status bar
  */
 object StandardModalSheetDefaults {
@@ -101,9 +99,15 @@ object StandardModalSheetDefaults {
     val DragHandleHeight: Dp = 4.dp
     val DragDismissVelocityThreshold: Dp = 125.dp
     const val DragDismissFraction: Float = 0.25f
-    /** Spring stiffness for rising and springing back; about 0.45s to rest, like iOS. */
-    const val OpenStiffness: Float = 230f
-    const val CloseStiffness: Float = 320f
+    /** The header and the stretch below it over which scrolled content fades back in. */
+    val HeaderScrimHeight: Dp = 96.dp
+    /** How far a full back gesture lowers the sheet, as a share of its height. */
+    const val BackPeekFraction: Float = 0.2f
+    /** How much narrower and shorter the sheet gets over a full back gesture. */
+    const val BackShrink: Float = 0.08f
+    /** Spring stiffness for rising and springing back; about 0.35s to rest. */
+    const val OpenStiffness: Float = 380f
+    const val CloseStiffness: Float = 520f
 }
 
 @Stable
@@ -128,6 +132,10 @@ class StandardModalSheetState internal constructor(
     internal var dragOffset by mutableFloatStateOf(0f)
         private set
 
+    /** How far through a back gesture the sheet has been taken, 0 to 1. */
+    internal var backProgress by mutableFloatStateOf(0f)
+        private set
+
     /** 0 while off screen, 1 at rest. */
     internal val progress: Float
         get() = if (presented && sheetHeight > 0f) {
@@ -145,7 +153,13 @@ class StandardModalSheetState internal constructor(
 
     fun dismiss(afterDismiss: (() -> Unit)? = null) = dismiss(0f, afterDismiss)
 
-    private fun dismiss(velocity: Float, afterDismiss: (() -> Unit)?) {
+    /**
+     * Lowers the sheet to make way for [next] instead of dismissing it, so whatever opened the
+     * sheet stays open. [next] has to take the sheet out of composition.
+     */
+    fun closeFor(next: () -> Unit) = dismiss(0f, next, notify = false)
+
+    private fun dismiss(velocity: Float, afterDismiss: (() -> Unit)?, notify: Boolean = true) {
         if (dismissing) return
         dismissing = true
         motion?.cancel()
@@ -155,7 +169,7 @@ class StandardModalSheetState internal constructor(
                     moveTo(sheetHeight, velocity, StandardModalSheetDefaults.CloseStiffness)
                 }
             } finally {
-                onDismissRequest()
+                if (notify) onDismissRequest()
                 afterDismiss?.invoke()
             }
         }
@@ -173,6 +187,35 @@ class StandardModalSheetState internal constructor(
                 visibilityThreshold = if (target == 0f) 0.5f else 8f
             )
         ) { value, _ -> dragOffset = value }
+    }
+
+    /** Follows the back gesture from wherever [startDrag] caught the sheet. */
+    internal fun backBy(progress: Float) {
+        if (!dismissible || dismissing) return
+        backProgress = progress
+        dragOffset = pulled + sheetHeight * StandardModalSheetDefaults.BackPeekFraction * progress
+    }
+
+    /** The back gesture was let go without going back: rise and widen again together. */
+    internal fun cancelBack() {
+        if (dismissing) return
+        motion?.cancel()
+        val fromOffset = dragOffset
+        val fromProgress = backProgress
+        motion = scope.launch {
+            animate(
+                initialValue = 1f,
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = StandardModalSheetDefaults.OpenStiffness,
+                    visibilityThreshold = 0.002f
+                )
+            ) { left, _ ->
+                dragOffset = fromOffset * left
+                backProgress = fromProgress * left
+            }
+        }
     }
 
     internal fun updateSheetHeight(height: Int) {
@@ -263,6 +306,8 @@ class StandardModalSheetScope internal constructor(
 class StandardModalHeaderScope internal constructor(
     private val state: StandardModalSheetState
 ) {
+    fun closeFor(next: () -> Unit) = state.closeFor(next)
+
     fun dismiss(afterDismiss: (() -> Unit)? = null) = state.dismiss(afterDismiss)
 }
 
@@ -320,18 +365,6 @@ fun StandardModalBottomSheet(
         onDragStopped = { velocity -> state.settleDrag(velocity) }
     )
 
-    val modalTopScrollTailBrush = remember(containerColor) {
-        Brush.verticalGradient(
-            0.00f to containerColor.copy(alpha = 1.00f),
-            0.18f to containerColor.copy(alpha = 0.88f),
-            0.38f to containerColor.copy(alpha = 0.68f),
-            0.58f to containerColor.copy(alpha = 0.45f),
-            0.76f to containerColor.copy(alpha = 0.24f),
-            0.90f to containerColor.copy(alpha = 0.08f),
-            1.00f to Color.Transparent
-        )
-    }
-
     val modalBottomStickyFadeScrim = remember(containerColor) {
         Brush.verticalGradient(
             0.00f to Color.Transparent,
@@ -381,12 +414,6 @@ fun StandardModalBottomSheet(
     } else {
         nestedScrolledPx > 4f
     }
-    val topFadeAlpha by animateFloatAsState(
-        targetValue = if (isTopScrolled) 1f else 0f,
-        animationSpec = tween(durationMillis = 180),
-        label = "SheetTopFadeAlpha"
-    )
-
     IosSheet(
         state = state,
         title = title,
@@ -449,54 +476,47 @@ fun StandardModalBottomSheet(
                 }
             }
 
-            // Sticky Top Header + Scroll-Reactive Feather Fade Below Header
-            Column(
+            // What scrolls under the header melts into it.
+            TopFadeScrim(
+                modifier = Modifier.align(Alignment.TopCenter),
+                height = StandardModalSheetDefaults.HeaderScrimHeight,
+                isScrolled = isTopScrolled,
+                color = containerColor,
+                backdrop = backdrop
+            )
+
+            // Sticky Top Header
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
+                    .then(dragModifier)
+                    .padding(horizontal = StandardModalSheetDefaults.HeaderHorizontalPadding)
+                    .padding(
+                        top = StandardModalSheetDefaults.HeaderTopPadding,
+                        bottom = 10.dp
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(dragModifier)
-                        .background(containerColor)
-                        .padding(horizontal = StandardModalSheetDefaults.HeaderHorizontalPadding)
-                        .padding(
-                            top = StandardModalSheetDefaults.HeaderTopPadding,
-                            bottom = 10.dp
-                        ),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.align(Alignment.CenterStart),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        StandardModalHeaderScope(state).actions()
-                    }
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (showCloseButton) {
-                        ModalTopBarButton(
-                            icon = Icons.Default.Close,
-                            onClick = state::dismiss,
-                            contentDescription = stringResource(R.string.action_close),
-                            modifier = Modifier.align(Alignment.CenterEnd)
-                        )
-                    }
+                    StandardModalHeaderScope(state).actions()
                 }
-
-                if (topFadeAlpha > 0.005f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(34.dp)
-                            .graphicsLayer { alpha = topFadeAlpha }
-                            .background(modalTopScrollTailBrush)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (showCloseButton) {
+                    ModalTopBarButton(
+                        icon = Icons.Default.Close,
+                        onClick = state::dismiss,
+                        contentDescription = stringResource(R.string.action_close),
+                        modifier = Modifier.align(Alignment.CenterEnd)
                     )
                 }
             }

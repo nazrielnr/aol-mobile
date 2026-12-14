@@ -66,6 +66,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -180,14 +182,14 @@ fun MainScaffold(
                 isVoicePopupOpen = true
             }
             1 -> {
-                if (WalletStateHolder.wallets.isEmpty()) {
+                if (WalletStateHolder.isLoaded && WalletStateHolder.wallets.isEmpty()) {
                     com.aol.moneytracker.AddWalletActivity.start(context)
                 } else {
                     ReceiptCameraActivity.start(context)
                 }
             }
             2 -> {
-                if (WalletStateHolder.wallets.isEmpty()) {
+                if (WalletStateHolder.isLoaded && WalletStateHolder.wallets.isEmpty()) {
                     com.aol.moneytracker.AddWalletActivity.start(context)
                 } else {
                     com.aol.moneytracker.AddTransactionActivity.startCreate(context = context)
@@ -213,15 +215,25 @@ fun MainScaffold(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // 1. Horizontal Swipeable Pager with all 4 pages pre-composed (0ms tab switch lag)
+            // 1. Horizontal Swipeable Pager
             val pageDividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+            // The other tabs are built one at a time after the first frame, so opening the app does
+            // not stall on all four at once and switching tabs later is still instant.
+            var preloadedPages by remember { mutableIntStateOf(0) }
+            LaunchedEffect(Unit) {
+                while (preloadedPages < 3) {
+                    withFrameNanos {}
+                    withFrameNanos {}
+                    preloadedPages++
+                }
+            }
             CompositionLocalProvider(LocalGlassBackdrop provides backdrop, LocalMenuBackdrop provides backdrop) {
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier
                         .fillMaxSize()
                         .glassBackdrop(backdrop, MaterialTheme.colorScheme.background),
-                    beyondViewportPageCount = 3,
+                    beyondViewportPageCount = preloadedPages,
                     userScrollEnabled = !(isWalletCardOpen && pagerState.currentPage == 1),
                     key = { page -> page }
                 ) { page ->
@@ -300,8 +312,8 @@ fun MainScaffold(
             // 4. Floating Backdrop Scrim (When either Speed Dial mode is open)
             AnimatedVisibility(
                 visible = isAnySpeedDialOpen,
-                enter = fadeIn(tween(320)),
-                exit = fadeOut(tween(240)),
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(130)),
                 modifier = Modifier.zIndex(15f)
             ) {
                 Box(
@@ -319,91 +331,13 @@ fun MainScaffold(
                 )
             }
 
-            // 5B. MODE 2 (Long-Press & Drag): Curved Horizontal Radial Arc (Lead Icon ONLY, No Text)
-            // Quarter circle around the button: Manual (2) at its side, Camera (1) diagonal, Voice (0) above
-            AnimatedVisibility(
-                visible = isHoldArcOpen,
-                enter = fadeIn(tween(140)) + scaleIn(
-                    initialScale = 0.45f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    )
-                ),
-                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.55f, animationSpec = tween(120)),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = liquidBarEndInset() - 2.dp, bottom = 14.dp)
-                    .zIndex(26f)
-            ) {
-                Box(
-                    contentAlignment = Alignment.BottomCenter
-                ) {
-                    // Left Arc Button (option 2): ✍️ Manual Input
-                    SpeedDialArcButton(
-                        icon = Icons.Outlined.EditNote,
-                        contentDescription = stringResource(R.string.speed_dial_manual),
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.tertiary,
-                        activeContainerColor = MaterialTheme.colorScheme.tertiary,
-                        activeContentColor = MaterialTheme.colorScheme.onTertiary,
-                        isHovered = hoveredOptionIndex == 2,
-                        offsetX = (-104).dp,
-                        offsetY = 0.dp,
-                        onClick = {
-                            triggerHapticPulse(context, view, isConfirm = true)
-                            isHoldArcOpen = false
-                            hoveredOptionIndex = null
-                            triggerOption(2)
-                        }
-                    )
-
-                    // Center-Top Arc Button (option 1): 📸 Camera
-                    SpeedDialArcButton(
-                        icon = Icons.Outlined.PhotoCamera,
-                        contentDescription = stringResource(R.string.speed_dial_camera),
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.secondary,
-                        activeContainerColor = MaterialTheme.colorScheme.secondary,
-                        activeContentColor = MaterialTheme.colorScheme.onSecondary,
-                        isHovered = hoveredOptionIndex == 1,
-                        offsetX = (-74).dp,
-                        offsetY = (-74).dp,
-                        onClick = {
-                            triggerHapticPulse(context, view, isConfirm = true)
-                            isHoldArcOpen = false
-                            hoveredOptionIndex = null
-                            triggerOption(1)
-                        }
-                    )
-
-                    // Right Arc Button (option 0): 🎙️ Mic (Voice)
-                    SpeedDialArcButton(
-                        icon = Icons.Default.Mic,
-                        contentDescription = stringResource(R.string.speed_dial_voice),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                        activeContainerColor = MaterialTheme.colorScheme.primary,
-                        activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                        isHovered = hoveredOptionIndex == 0,
-                        offsetX = 0.dp,
-                        offsetY = (-104).dp,
-                        onClick = {
-                            triggerHapticPulse(context, view, isConfirm = true)
-                            isHoldArcOpen = false
-                            hoveredOptionIndex = null
-                            triggerOption(0)
-                        }
-                    )
-                }
-            }
-
             // 6. Floating Rounded Navigation Bar with Dual-Mode (+) Button (Tap vs Hold & Drag)
             FloatingBottomBar(
                 pagerState = pagerState,
                 backdrop = backdrop,
                 isMenuOpen = isTapMenuOpen && !isHoldArcOpen,
+                isArcOpen = isHoldArcOpen,
+                arcHovered = hoveredOptionIndex,
                 menuItems = listOf(
                     FabMenuItem(
                         label = stringResource(R.string.speed_dial_voice),
@@ -412,6 +346,8 @@ fun MainScaffold(
                         contentColor = MaterialTheme.colorScheme.primary,
                         onClick = {
                             isTapMenuOpen = false
+                            isHoldArcOpen = false
+                            hoveredOptionIndex = null
                             triggerOption(0)
                         }
                     ),
@@ -422,6 +358,8 @@ fun MainScaffold(
                         contentColor = MaterialTheme.colorScheme.secondary,
                         onClick = {
                             isTapMenuOpen = false
+                            isHoldArcOpen = false
+                            hoveredOptionIndex = null
                             triggerOption(1)
                         }
                     ),
@@ -432,12 +370,15 @@ fun MainScaffold(
                         contentColor = MaterialTheme.colorScheme.tertiary,
                         onClick = {
                             isTapMenuOpen = false
+                            isHoldArcOpen = false
+                            hoveredOptionIndex = null
                             triggerOption(2)
                         }
                     )
                 ),
                 onAddClick = {
-                    if (isAnySpeedDialOpen) {
+                    // Read afresh: two quick taps can both land before the next recomposition.
+                    if (isTapMenuOpen || isHoldArcOpen) {
                         isTapMenuOpen = false
                         isHoldArcOpen = false
                         hoveredOptionIndex = null
@@ -456,28 +397,7 @@ fun MainScaffold(
                     hoveredOptionIndex = null
                 },
                 onDragMove = { pointerOffsetFromButtonCenter ->
-                    val distFromButtonCenter = pointerOffsetFromButtonCenter.getDistance()
-                    val minActivationPx = with(density) { 26.dp.toPx() }
-                    val maxBottomPx = with(density) { 18.dp.toPx() }
-
-                    val newHover = if (distFromButtonCenter < minActivationPx || pointerOffsetFromButtonCenter.y > maxBottomPx) {
-                        null
-                    } else {
-                        // Side = Manual (2), Diagonal = Camera (1), Above = Voice (0)
-                        val targets = listOf(
-                            2 to Offset(with(density) { (-104).dp.toPx() }, 0f),
-                            1 to Offset(with(density) { (-74).dp.toPx() }, with(density) { (-74).dp.toPx() }),
-                            0 to Offset(0f, with(density) { (-104).dp.toPx() })
-                        )
-                        val maxSnapRadiusPx = with(density) { 64.dp.toPx() }
-                        targets
-                            .map { (optionIdx, targetOffset) ->
-                                optionIdx to (targetOffset - pointerOffsetFromButtonCenter).getDistance()
-                            }
-                            .filter { it.second <= maxSnapRadiusPx }
-                            .minByOrNull { it.second }
-                            ?.first
-                    }
+                    val newHover = with(density) { arcOptionAt(pointerOffsetFromButtonCenter) }
 
                     if (newHover != hoveredOptionIndex) {
                         hoveredOptionIndex = newHover
@@ -539,80 +459,6 @@ fun MainScaffold(
                     }
                 }
             )
-        }
-    }
-}
-
-/**
- * Mode 2 (Long-Press & Drag): Enlarged Icon-Only Lead Icon in a Curved Horizontal Radial Arc
- */
-@Composable
-private fun SpeedDialArcButton(
-    icon: ImageVector,
-    contentDescription: String,
-    containerColor: Color,
-    contentColor: Color,
-    activeContainerColor: Color,
-    activeContentColor: Color,
-    isHovered: Boolean,
-    offsetX: Dp,
-    offsetY: Dp,
-    onClick: () -> Unit
-) {
-    val scale by animateFloatAsState(
-        targetValue = if (isHovered) 1.32f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "arcBtnScale"
-    )
-    val badgeBg by animateColorAsState(
-        targetValue = if (isHovered) activeContainerColor else containerColor,
-        animationSpec = tween(140),
-        label = "arcBtnBg"
-    )
-    val badgeTint by animateColorAsState(
-        targetValue = if (isHovered) activeContentColor else contentColor,
-        animationSpec = tween(140),
-        label = "arcBtnTint"
-    )
-
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = if (isHovered) 14.dp else 6.dp,
-        border = BorderStroke(
-            width = if (isHovered) 2.dp else 1.dp,
-            color = if (isHovered) activeContainerColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-        ),
-        modifier = Modifier
-            .offset(x = offsetX, y = offsetY)
-            .size(64.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(5.dp)
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = badgeBg,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = contentDescription,
-                        tint = badgeTint,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            }
         }
     }
 }

@@ -157,9 +157,6 @@ fun AddWalletScreen(
     var showCategoryOnCard by remember(initialWallet) {
         mutableStateOf(initialWallet?.showCategoryOnCard ?: true)
     }
-    var isBalanceHidden by remember(initialWallet) {
-        mutableStateOf(initialWallet?.isBalanceHidden ?: false)
-    }
 
     val parsedBalance = CurrencyFormatter.parseAmount(rawBalance)
     val listState = rememberLazyListState()
@@ -198,8 +195,7 @@ fun AddWalletScreen(
                                     balance = parsedBalance,
                                     customName = customWalletName,
                                     customType = resolvedCategory,
-                                    showCategoryOnCard = showCategoryOnCard,
-                                    isBalanceHidden = isBalanceHidden
+                                    showCategoryOnCard = showCategoryOnCard
                                 )
                             )
                         } else {
@@ -215,8 +211,7 @@ fun AddWalletScreen(
                                     icon = selectedInstitution.fallbackIcon,
                                     customName = customWalletName,
                                     customType = resolvedCategory,
-                                    showCategoryOnCard = showCategoryOnCard,
-                                    isBalanceHidden = isBalanceHidden
+                                    showCategoryOnCard = showCategoryOnCard
                                 )
                             )
                         }
@@ -264,9 +259,7 @@ fun AddWalletScreen(
                     bankName = officialBankName,
                     accountType = resolvedCategory,
                     balance = parsedBalance,
-                    showCategoryOnCard = showCategoryOnCard,
-                    isBalanceHidden = isBalanceHidden,
-                    onToggleBalanceVisibility = { isBalanceHidden = !isBalanceHidden }
+                    showCategoryOnCard = showCategoryOnCard
                 )
             }
 
@@ -734,22 +727,19 @@ private fun LiveWalletPreviewCard(
     bankName: String,
     accountType: String,
     balance: Long,
-    showCategoryOnCard: Boolean,
-    isBalanceHidden: Boolean,
-    onToggleBalanceVisibility: () -> Unit
+    showCategoryOnCard: Boolean
 ) {
-    // The same card as in the wallet; tapping it hides or shows the balance.
+    // The same card as in the wallet.
     WalletPass(
         providerKey = institution.id,
         title = customWalletName ?: bankName,
-        balance = if (isBalanceHidden) "Rp ••••••" else CurrencyFormatter.formatRupiah(balance),
+        balance = com.aol.moneytracker.util.BalanceVisibility.format(balance),
         footerEnd = accountType.takeIf { showCategoryOnCard && it.isNotBlank() },
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
             .cardTilt()
             .liquidTouch(WalletPassShape, pull = false)
-            .clickable(onClick = onToggleBalanceVisibility)
     )
 }
 

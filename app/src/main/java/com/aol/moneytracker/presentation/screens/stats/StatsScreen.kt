@@ -218,23 +218,18 @@ fun StatsScreen(
 
             // 3. CHART VISUALIZATION (Semi-Kotak Donut Chart or Bar Chart)
             item(key = "chart_visualizer") {
-                if (currentCategories.isEmpty()) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
-                    ) {
-                        EmptyStateView(
-                            message = if (selectedType == TransactionType.EXPENSE) {
-                                stringResource(R.string.stats_empty_expense)
-                            } else {
-                                stringResource(R.string.stats_empty_income)
-                            }
+                if (uiState.isLoading) {
+                    Unit
+                } else if (currentCategories.isEmpty()) {
+                    val isExpense = selectedType == TransactionType.EXPENSE
+                    EmptyStateView(
+                        title = stringResource(
+                            if (isExpense) R.string.empty_expense_title else R.string.empty_income_title
+                        ),
+                        message = stringResource(
+                            if (isExpense) R.string.stats_empty_expense else R.string.stats_empty_income
                         )
-                    }
+                    )
                 } else {
                     if (isDonutView) {
                         ModernDonutChart(
@@ -264,7 +259,7 @@ fun StatsScreen(
             }
 
             // 4. "ALL EXPENSES" / "ALL INCOME" SECTION HEADER
-            item(key = "all_items_header") {
+            if (currentCategories.isNotEmpty()) item(key = "all_items_header") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -315,7 +310,8 @@ fun StatsScreen(
                 .align(Alignment.TopCenter)
                 .zIndex(5f),
             height = topScrimHeight,
-            isScrolled = listState.canScrollBackward
+            isScrolled = listState.canScrollBackward,
+            backdrop = pageBackdrop
         )
 
         // Stats TopBar (slides together with StatsScreen during pager swipe)

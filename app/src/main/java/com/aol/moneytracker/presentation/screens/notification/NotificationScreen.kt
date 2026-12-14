@@ -357,8 +357,11 @@ fun NotificationScreen(
             // 2. Grouped Notification Items or Empty State
             if (notifications.isEmpty()) {
                 item(key = "notif_empty_state") {
-                    Spacer(modifier = Modifier.height(36.dp))
-                    EmptyStateView(message = stringResource(R.string.notifications_empty_category))
+                    EmptyStateView(
+                        title = stringResource(R.string.notifications_empty_category),
+                        message = stringResource(R.string.notifications_empty_hint),
+                        icon = Icons.Outlined.Notifications
+                    )
                 }
             } else {
                 groupedNotifications.entries.forEachIndexed { index, (dateGroup, itemsInGroup) ->

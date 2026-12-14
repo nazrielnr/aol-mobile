@@ -4,6 +4,7 @@ import androidx.compose.ui.draw.clipToBounds
 import kotlinx.coroutines.Job
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.zIndex
+import com.aol.moneytracker.presentation.components.EmptyStateView
 import com.aol.moneytracker.presentation.components.groupNudge
 import com.aol.moneytracker.presentation.components.ControlHeight
 import com.aol.moneytracker.presentation.components.ButtonGroupGap
@@ -83,19 +84,29 @@ import com.aol.moneytracker.presentation.components.WalletPass
 import com.aol.moneytracker.presentation.components.WalletPassRatio
 import com.aol.moneytracker.presentation.components.WalletPassShape
 import com.aol.moneytracker.presentation.components.liquidTouch
-import com.aol.moneytracker.util.CurrencyFormatter
+import com.aol.moneytracker.util.BalanceVisibility
+import com.aol.moneytracker.util.LanguageManager
+import com.aol.moneytracker.presentation.components.GroupMiddleShape
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-internal const val HiddenBalance = "Rp ••••••"
-
 /** Space between the tops of two stacked cards: exactly the top strip of a card. */
 private val StackPeek = 68.dp
 private val SidePadding = 20.dp
 
-private val LiftSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 220f, visibilityThreshold = 0.001f)
+private val LiftSpring = spring<Float>(dampingRatio = 0.9f, stiffness = 300f, visibilityThreshold = 0.001f)
+
+/** How much further than the next card the rest go, to be wholly off the screen. */
+private val AwayExtra = 48.dp
 
 /**
  * The wallet as a deck of cards. Tapping a card lifts it out of the deck while the others drop away;
@@ -134,6 +145,14 @@ fun WalletScreen(
     val focus = remember { Animatable(openIndex.coerceAtLeast(0).toFloat()) }
     var closing by remember { mutableStateOf(false) }
     var closeJob by remember { mutableStateOf<Job?>(null) }
+    var openJob by remember { mutableStateOf<Job?>(null) }
+
+    // Grouped ahead of the tap: doing it as the card opened cost the first frames of the move.
+    val language by LanguageManager.currentLanguage.collectAsState()
+    val walletIds = wallets.map { it.id }
+    val histories by produceState<Map<String, WalletDays>?>(null, transactions, walletIds, language) {
+        value = withContext(Dispatchers.Default) { walletHistories(context, transactions) }
+    }
 
     var detailTransaction by remember { mutableStateOf<Transaction?>(null) }
     var transactionToDelete by remember { mutableStateOf<Transaction?>(null) }
@@ -153,15 +172,24 @@ fun WalletScreen(
         closing = false
         val index = wallets.indexOfFirst { it.id == id }.toFloat()
         val fromDeck = lift.value <= 0.001f
+        val fresh = openId == null
+        openJob?.cancel()
         openId = id
         collapse.px = 0f
-        scope.launch { if (fromDeck) focus.snapTo(index) else focus.animateTo(index, LiftSpring) }
-        scope.launch { lift.animateTo(1f, LiftSpring) }
+        openJob = scope.launch {
+            if (fromDeck) focus.snapTo(index)
+            // Building the open page takes one long frame. A move started before it would skip
+            // most of the way, so the card sets off once the page is there.
+            if (fresh) repeat(2) { withFrameNanos { } }
+            if (!fromDeck) launch { focus.animateTo(index, LiftSpring) }
+            lift.animateTo(1f, LiftSpring)
+        }
     }
 
     fun close() {
         view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
         closeJob?.cancel()
+        openJob?.cancel()
         closing = true
         closeJob = scope.launch {
             // The card unfolds before it goes back, so it leaves as the card it returns as.
@@ -174,6 +202,7 @@ fun WalletScreen(
 
     PredictiveBackHandler(enabled = isActive && isOpen) { events ->
         val folded = collapse.px
+        openJob?.cancel()
         try {
             // The card follows the back gesture part of the way before it is let go.
             events.collect {
@@ -202,7 +231,7 @@ fun WalletScreen(
         val openTop = statusBarHeight + 76.dp
 
         if (wallets.isEmpty()) {
-            EmptyWallet(onAdd = { AddWalletActivity.start(context) })
+            if (WalletStateHolder.isLoaded) EmptyWallet(onAdd = { AddWalletActivity.start(context) })
             return@BoxWithConstraints
         }
 
@@ -218,7 +247,10 @@ fun WalletScreen(
             // Flat buttons: glass here would sample a capture that contains itself.
             CompositionLocalProvider(LocalGlassBackdrop provides null) {
                 DeckHeader(
-                    total = CurrencyFormatter.formatRupiah(wallets.sumOf { it.balance }),
+                    total = BalanceVisibility.format(wallets.sumOf { it.balance }),
+                    onToggleBalance = {
+                        if (lift.value < 0.5f) BalanceVisibility.toggle(context)
+                    },
                     canTransfer = wallets.size >= 2,
                     onTransfer = { if (lift.value < 0.5f) TransferWalletActivity.start(context) },
                     onAdd = { if (lift.value < 0.5f) AddWalletActivity.start(context) },
@@ -236,6 +268,8 @@ fun WalletScreen(
                 val deckY = stackTop + StackPeek * index
                 // Cards leave sideways a little sooner than the chosen one arrives.
                 fun travel() = (lift.value * 1.35f).coerceAtMost(1f)
+                // 1 for the cards beyond the neighbours, which are never seen beside the open one.
+                fun far() = ((index - focus.value).absoluteValue - 1f).coerceIn(0f, 1f)
                 WalletCardFor(
                     wallet = wallet,
                     // Sweeps the card the deck fans around. Tied to the focus, not to which card is
@@ -246,10 +280,13 @@ fun WalletScreen(
                         .offset {
                             val from = deckY.toPx()
                             val to = scroll.value + openTop.toPx()
-                            // Sideways to exactly where swiping will find it.
+                            // The neighbours go to exactly where swiping will find them. The rest
+                            // slide straight out, all the same distance, so the deck parts as one.
+                            val side = (index - focus.value).coerceIn(-1f, 1f)
+                            val reach = cardWidth.toPx() + AwayExtra.toPx() * far()
                             IntOffset(
-                                ((index - focus.value) * cardWidth.toPx() * travel()).roundToInt(),
-                                (from + (to - from) * lift.value).roundToInt()
+                                (side * reach * travel()).roundToInt(),
+                                (from + (to - from) * lift.value * (1f - far())).roundToInt()
                             )
                         }
                         .graphicsLayer {
@@ -289,7 +326,7 @@ fun WalletScreen(
                     },
                     lift = lift,
                     collapse = collapse,
-                    transactions = transactions,
+                    histories = histories,
                     statusBarHeight = statusBarHeight,
                     openTop = openTop,
                     cardWidth = cardWidth,
@@ -350,11 +387,7 @@ internal fun WalletCardFor(
     WalletPass(
         providerKey = wallet.providerKey,
         title = wallet.customLabelOrNull(context) ?: wallet.officialBankName(context),
-        balance = if (wallet.isBalanceHidden) {
-            HiddenBalance
-        } else {
-            CurrencyFormatter.formatRupiah(wallet.balance)
-        },
+        balance = BalanceVisibility.format(wallet.balance),
         footerStart = wallet.customAccountNumber
             ?.takeIf { wallet.showAccountNumberOnCard && it.isNotBlank() },
         footerEnd = category.takeIf { wallet.showCategoryOnCard && it.isNotBlank() },
@@ -368,6 +401,7 @@ internal fun WalletCardFor(
 private fun DeckHeader(
     total: String,
     canTransfer: Boolean,
+    onToggleBalance: () -> Unit,
     onTransfer: () -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier
@@ -385,23 +419,40 @@ private fun DeckHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(2.dp))
+            // A long total steps down in size until it fits beside the buttons.
+            var totalSize by remember(total) {
+                mutableStateOf(if (total.length > 12) 28.sp else 32.sp)
+            }
             Text(
                 text = total,
                 style = MaterialTheme.typography.headlineLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 32.sp
+                    fontSize = totalSize
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false,
+                onTextLayout = { if (it.hasVisualOverflow && totalSize > 18.sp) totalSize *= 0.92f }
             )
         }
+        RoundButton(
+            icon = if (BalanceVisibility.hidden) Icons.Outlined.VisibilityOff
+            else Icons.Outlined.Visibility,
+            label = stringResource(
+                if (BalanceVisibility.hidden) R.string.wallet_show_balance
+                else R.string.wallet_hide_balance
+            ),
+            onClick = onToggleBalance,
+            shape = GroupStartShape
+        )
+        Spacer(Modifier.width(ButtonGroupGap))
         // A transfer needs two accounts, so the button only exists then.
         if (canTransfer) {
             RoundButton(
                 icon = Icons.Default.SwapHoriz,
                 label = stringResource(R.string.wallet_action_transfer),
                 onClick = onTransfer,
-                shape = GroupStartShape
+                shape = GroupMiddleShape
             )
             Spacer(Modifier.width(ButtonGroupGap))
         }
@@ -409,7 +460,7 @@ private fun DeckHeader(
             icon = Icons.Default.Add,
             label = stringResource(R.string.wallet_action_new_account),
             onClick = onAdd,
-            shape = if (canTransfer) GroupEndShape else CircleShape
+            shape = GroupEndShape
         )
     }
 }
@@ -443,34 +494,13 @@ internal fun RoundButton(
 
 @Composable
 private fun EmptyWallet(onAdd: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.AccountBalance,
-            contentDescription = null,
-            modifier = Modifier.size(44.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            text = stringResource(R.string.wallet_empty_title),
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = stringResource(R.string.wallet_empty_message),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        Button(modifier = Modifier.height(ControlHeight).liquidTouch(CircleShape), onClick = onAdd) {
-            Icon(Icons.Default.Add, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.wallet_action_new_account))
-        }
-    }
+    EmptyStateView(
+        title = stringResource(R.string.wallet_empty_title),
+        message = stringResource(R.string.wallet_empty_message),
+        modifier = Modifier.fillMaxSize(),
+        icon = Icons.Outlined.AccountBalance,
+        actionLabel = stringResource(R.string.wallet_action_new_account),
+        onAction = onAdd,
+        verticalArrangement = Arrangement.Center
+    )
 }

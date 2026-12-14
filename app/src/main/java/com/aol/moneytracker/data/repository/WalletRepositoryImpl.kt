@@ -10,8 +10,10 @@ import com.aol.moneytracker.domain.model.Wallet
 import com.aol.moneytracker.domain.model.WalletWithBalance
 import com.aol.moneytracker.domain.repository.WalletRepository
 import com.aol.moneytracker.domain.wallet.WalletBalanceCalculator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 
 class WalletRepositoryImpl(
     private val database: AppDatabase,
@@ -25,7 +27,7 @@ class WalletRepositoryImpl(
             transactionDao.getAllTransactions()
         ) { wallets, transactions ->
             withBalances(wallets.map { it.toDomain() }, transactions.map { it.toDomain() })
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     override suspend fun getWalletsWithBalance(): List<WalletWithBalance> {

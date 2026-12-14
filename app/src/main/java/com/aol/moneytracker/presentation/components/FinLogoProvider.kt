@@ -24,7 +24,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +48,8 @@ import com.aol.moneytracker.R
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
 import com.hafidznoor.idnfinlogos.IdnFinLogos
 import com.hafidznoor.idnfinlogos.LogoMeta
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import java.util.concurrent.ConcurrentHashMap
@@ -153,6 +159,9 @@ object SvgIconExtractor {
     ) {
         val area: Float get() = max(0f, bounds.width()) * max(0f, bounds.height())
     }
+
+    /** The icon if it has been parsed already, without doing any work. */
+    fun cached(assetPath: String?): ExtractedFinIcon? = assetPath?.let { cache[it] }
 
     fun extract(context: Context, assetPath: String?): ExtractedFinIcon? {
         if (assetPath.isNullOrBlank()) return null
@@ -795,14 +804,36 @@ fun FinLogoBadge(
     val context = LocalContext.current
     val isDark = MoneyTrackerTheme.colors.isDark
     val institution = remember(idOrName) { FinLogoMapping.resolveInstitution(idOrName) }
-    val extracted = remember(institution.assetPath) {
-        SvgIconExtractor.extract(context, institution.assetPath)
+    // Parsing an SVG takes long enough to drop frames, so only an icon seen before is ready at once.
+    var icon by remember(institution.assetPath) {
+        mutableStateOf(SvgIconExtractor.cached(institution.assetPath))
     }
+    var parsing by remember(institution.assetPath) { mutableStateOf(icon == null) }
+    LaunchedEffect(institution.assetPath) {
+        if (parsing) {
+            icon = withContext(Dispatchers.Default) {
+                SvgIconExtractor.extract(context, institution.assetPath)
+            }
+            parsing = false
+        }
+    }
+    val extracted = icon
 
     val borderModifier = if (borderWidth > 0.dp && borderColor != Color.Transparent) {
         Modifier.border(borderWidth, borderColor, shape)
     } else {
         Modifier
+    }
+
+    if (parsing && institution.category != FinCategory.CASH) {
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .then(borderModifier)
+        )
+        return
     }
 
     if (extracted == null || institution.category == FinCategory.CASH) {

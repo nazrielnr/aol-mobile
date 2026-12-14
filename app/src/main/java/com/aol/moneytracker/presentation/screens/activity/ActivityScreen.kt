@@ -1,5 +1,8 @@
 package com.aol.moneytracker.presentation.screens.activity
 
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.BorderStroke
 import com.aol.moneytracker.presentation.components.groupNudge
 import com.aol.moneytracker.presentation.components.HeaderHeight
 import com.aol.moneytracker.presentation.components.ControlHeight
@@ -24,9 +27,7 @@ import com.aol.moneytracker.presentation.components.rememberGlassBackdrop
 import com.aol.moneytracker.presentation.components.glassBackdrop
 import com.aol.moneytracker.presentation.components.liquidTouch
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Arrangement
@@ -54,13 +55,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.TrendingDown
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
@@ -72,6 +70,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,7 +80,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -109,6 +107,22 @@ import java.util.Calendar
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.filter
+
+private const val TailKey = "tail"
 
 internal data class DayTransactionSummary(
     val hasIncome: Boolean,
@@ -151,10 +165,8 @@ fun ActivityScreen(
     var isSearchExpanded by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedTypeFilter by remember { mutableStateOf<TransactionType?>(null) } // null = All
-    var selectedDay by remember { mutableStateOf<Int?>(null) } // null = All Days (1..31)
-    LaunchedEffect(selectedMonth) {
-        selectedDay = null
-    }
+    // Saved, so that coming back to the tab keeps the scroll and only a new month resets it.
+    var shownMonth by rememberSaveable { mutableStateOf(selectedMonth) }
 
     var selectedTransactionForDetail by remember { mutableStateOf<Transaction?>(null) }
     var transactionToDelete by remember { mutableStateOf<Transaction?>(null) }
@@ -223,6 +235,12 @@ fun ActivityScreen(
         } else -1
     }
 
+    // A month opens on today when today is in it; null means all of its days.
+    val defaultDay = todayDay.takeIf { it > 0 && selectedMonth != allPeriodsText }
+    var selectedDay by rememberSaveable { mutableStateOf(defaultDay) }
+    // A search looks through the whole period, not only the chosen day.
+    val dayFilter = selectedDay.takeIf { searchQuery.isBlank() }
+
     // Map day to transaction summary (income/expense indicator dots on calendar)
     val dayTxSummaryMap = remember(uiState.allTransactions, selectedMonth, allPeriodsText, yearVal, monthInt) {
         if (selectedMonth == allPeriodsText) return@remember emptyMap()
@@ -245,7 +263,7 @@ fun ActivityScreen(
     val baseTransactions = remember(
         uiState.allTransactions,
         searchQuery,
-        selectedDay,
+        dayFilter,
         selectedMonth,
         allPeriodsText,
         yearVal,
@@ -273,10 +291,10 @@ fun ActivityScreen(
                         tx.amount.toString().contains(searchQuery)
             }
 
-            val matchesDay = if (selectedDay == null) {
+            val matchesDay = if (dayFilter == null) {
                 true
             } else {
-                cal.get(Calendar.DAY_OF_MONTH) == selectedDay
+                cal.get(Calendar.DAY_OF_MONTH) == dayFilter
             }
 
             matchesMonth && matchesSearch && matchesDay
@@ -309,9 +327,6 @@ fun ActivityScreen(
         ActivityTransactionGrouping.group(filteredTransactions)
     }
 
-    val totalSlots = leadingEmptySlots + daysInMonth
-    val totalRows = (totalSlots + 6) / 7
-
     val dayHeaders = listOf(
         stringResource(R.string.calendar_day_mon),
         stringResource(R.string.calendar_day_tue),
@@ -323,6 +338,63 @@ fun ActivityScreen(
     )
 
     val listState = rememberLazyListState()
+    LaunchedEffect(selectedMonth) {
+        if (shownMonth != selectedMonth) {
+            shownMonth = selectedMonth
+            selectedDay = defaultDay
+            listState.scrollToItem(0)
+        }
+    }
+
+    val density = LocalDensity.current
+    val showCalendar = selectedMonth != allPeriodsText
+    val weeks = (leadingEmptySlots + daysInMonth + 6) / 7
+    val calendarTop = statusBarHeight + topBarHeight + 4.dp
+    val foldRange = with(density) { calendarFoldRange(weeks).toPx() }
+    // The first item holds the calendar's place, so its scroll offset is exactly how far to fold.
+    val foldPx by remember(listState, foldRange, showCalendar) {
+        derivedStateOf {
+            when {
+                !showCalendar -> 0f
+                listState.firstVisibleItemIndex > 0 -> foldRange
+                else -> listState.firstVisibleItemScrollOffset.toFloat().coerceAtMost(foldRange)
+            }
+        }
+    }
+    // A short list could not scroll far enough to fold the calendar, so it is topped up at its end.
+    var tailPx by remember { mutableIntStateOf(0) }
+    LaunchedEffect(listState, weeks, showCalendar) {
+        if (!showCalendar) return@LaunchedEffect
+        val kept = with(density) { (calendarHeight(1) + 8.dp).roundToPx() }
+        snapshotFlow {
+            val info = listState.layoutInfo
+            val rows = info.visibleItemsInfo.filter { it.index > 0 && it.key != TailKey }
+            val tailShown = info.visibleItemsInfo.any { it.key == TailKey }
+            when {
+                rows.firstOrNull()?.index != 1 -> null
+                !tailShown -> 0
+                else -> (info.viewportSize.height - info.beforeContentPadding -
+                    info.afterContentPadding - kept - rows.sumOf { it.size }).coerceAtLeast(0)
+            }
+        }.collect { needed -> if (needed != null) tailPx = needed }
+    }
+    // Never rests half folded.
+    LaunchedEffect(listState, foldRange, showCalendar) {
+        if (!showCalendar) return@LaunchedEffect
+        // Not collectLatest: settling scrolls the list too, so it would cancel itself again and again
+        // and never give the main thread back.
+        snapshotFlow { listState.isScrollInProgress }.filter { !it }.collect {
+            val offset = listState.firstVisibleItemScrollOffset.toFloat()
+            if (listState.firstVisibleItemIndex > 0 || offset <= 0f || offset >= foldRange) return@collect
+            try {
+                if (offset < foldRange / 2) listState.animateScrollBy(-offset)
+                else if (listState.canScrollForward) listState.animateScrollBy(foldRange - offset)
+            } catch (e: CancellationException) {
+                // A finger took the list over; it is settled again when it next comes to rest.
+                currentCoroutineContext().ensureActive()
+            }
+        }
+    }
 
     val pageBackdrop = rememberGlassBackdrop()
 
@@ -331,172 +403,55 @@ fun ActivityScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // MAIN SCROLLABLE CONTENT (Scrolls smoothly beneath TopFadeScrim)
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .glassBackdrop(pageBackdrop, MaterialTheme.colorScheme.background),
-            contentPadding = PaddingValues(
-                top = statusBarHeight + topBarHeight + 8.dp,
-                bottom = 120.dp
-            )
+            contentPadding = PaddingValues(top = calendarTop, bottom = 120.dp)
         ) {
-            // A. REAL MONTH CALENDAR GRID (CLEAN: No redundant titles/instructions)
-            if (selectedMonth != allPeriodsText) item(key = "calendar_card") {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 6.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
-                    ) {
-                        // Day Names Header
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            dayHeaders.forEach { name ->
-                                Box(
-                                    modifier = Modifier.weight(1f),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = name,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // 7-Column Calendar Grid
-                        for (r in 0 until totalRows) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 2.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                for (col in 0..6) {
-                                    val dayIndex = r * 7 + col - leadingEmptySlots + 1
-                                    if (dayIndex in 1..daysInMonth) {
-                                        val isSelected = selectedDay == dayIndex
-                                        val dayTx = dayTxSummaryMap[dayIndex]
-                                        val hasInc = dayTx?.hasIncome == true
-                                        val hasExp = dayTx?.hasExpense == true
-                                        val isToday = dayIndex == todayDay
-
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(40.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            RealCalendarCell(
-                                                dayNumber = dayIndex,
-                                                isSelected = isSelected,
-                                                isToday = isToday,
-                                                hasIncome = hasInc,
-                                                hasExpense = hasExp,
-                                                onClick = {
-                                                    selectedDay = if (selectedDay == dayIndex) null else dayIndex
-                                                }
-                                            )
-                                        }
-                                    } else {
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
-                                }
-                            }
-                        }
-
-                        // Selected Date Status & Reset Pill (shown when user taps a date)
-                        if (selectedDay != null) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f))
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.activity_selected_date_status,
-                                        selectedDay ?: 1,
-                                        monthName,
-                                        dayTxSummaryMap[selectedDay]?.count ?: 0
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 11.sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = stringResource(R.string.activity_show_all_days),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.liquidTouch(CircleShape).clickable { selectedDay = null }
-                                )
-                            }
-                        }
-                    }
+            if (showCalendar) {
+                item(key = "calendar_space") {
+                    Spacer(modifier = Modifier.height(calendarHeight(weeks) + 8.dp))
                 }
             }
 
-            // B. BENTO SUMMARY CARDS (Pengeluaran vs Pemasukan)
-            item(key = "bento_summary") {
+            item(key = "summary") {
+                // Shared, so the two halves stay the same size when a large amount has to shrink.
+                val amountSize = remember(totalIncome, totalExpense) { mutableFloatStateOf(17f) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(horizontal = 20.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupGap)
                 ) {
-                    // Pengeluaran Bento Card
                     ActivitySummaryCard(
                         title = stringResource(R.string.type_expense),
                         amount = totalExpense,
-                        icon = Icons.AutoMirrored.Filled.TrendingDown,
+                        amountSize = amountSize,
                         accentColor = MaterialTheme.colorScheme.error,
-                        isSelected = selectedTypeFilter == TransactionType.EXPENSE,
+                        shape = GroupStartShape,
+                        selected = selectedTypeFilter?.let { it == TransactionType.EXPENSE },
                         onClick = {
-                            selectedTypeFilter = if (selectedTypeFilter == TransactionType.EXPENSE) null else TransactionType.EXPENSE
+                            selectedTypeFilter = TransactionType.EXPENSE.takeIf { selectedTypeFilter != it }
                         },
                         modifier = Modifier.weight(1f)
                     )
-
-                    // Pemasukan Bento Card
                     ActivitySummaryCard(
                         title = stringResource(R.string.type_income),
                         amount = totalIncome,
-                        icon = Icons.AutoMirrored.Filled.TrendingUp,
+                        amountSize = amountSize,
                         accentColor = MoneyTrackerTheme.colors.income,
-                        isSelected = selectedTypeFilter == TransactionType.INCOME,
+                        shape = GroupEndShape,
+                        selected = selectedTypeFilter?.let { it == TransactionType.INCOME },
                         onClick = {
-                            selectedTypeFilter = if (selectedTypeFilter == TransactionType.INCOME) null else TransactionType.INCOME
+                            selectedTypeFilter = TransactionType.INCOME.takeIf { selectedTypeFilter != it }
                         },
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            // D. TRANSACTION LIST (With Borders & Dividers matching HomeScreen)
             if (uiState.isLoading) {
                 item(key = "loading_state") {
                     Box(
@@ -508,11 +463,10 @@ fun ActivityScreen(
                 }
             } else if (filteredTransactions.isEmpty()) {
                 item(key = "empty_state") {
-                    Spacer(modifier = Modifier.height(32.dp))
                     val emptyMessage = when {
-                        selectedDay != null -> stringResource(
+                        dayFilter != null -> stringResource(
                             R.string.activity_empty_date_format,
-                            selectedDay ?: 1,
+                            dayFilter,
                             monthName
                         )
                         searchQuery.isNotBlank() -> stringResource(
@@ -521,119 +475,110 @@ fun ActivityScreen(
                         )
                         else -> stringResource(R.string.activity_empty_period)
                     }
-                    EmptyStateView(message = emptyMessage)
+                    EmptyStateView(
+                        title = stringResource(
+                            if (searchQuery.isNotBlank()) R.string.empty_search_title
+                            else R.string.empty_transactions_title
+                        ),
+                        message = emptyMessage
+                    )
+                    // A day with nothing on it has no header, so the way back sits here.
+                    if (dayFilter != null) {
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            AllDaysChip(onClick = { selectedDay = null })
+                        }
+                    }
                 }
             } else {
-                if (selectedDay != null) {
-                    // Single day selected
-                    val dayGroup = groupedTransactions.firstOrNull()
+                groupedTransactions.forEach { group ->
+                    val rows = group.transactions
 
-                    item(key = "header_single_day_$selectedDay") {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            HorizontalDivider(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp)
-                                    .padding(top = 10.dp, bottom = 4.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                                thickness = 1.dp
+                    item(key = "header_${group.date}") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = DateFormatter.formatDateGroup(rows.first().dateMillis),
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.activity_single_day_header_format,
-                                        selectedDay ?: 1,
-                                        monthName
-                                    ),
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 12.sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            // The way back to the whole month, on the header of the chosen day.
+                            if (dayFilter != null) {
+                                AllDaysChip(
+                                    onClick = { selectedDay = null },
+                                    modifier = Modifier.padding(start = 10.dp)
                                 )
-
-                                dayGroup?.let { DayNetAmount(it.totalIncome - it.totalExpense) }
                             }
+                            Spacer(modifier = Modifier.weight(1f))
+                            DayNetAmount(group.totalIncome - group.totalExpense)
                         }
                     }
 
-                    items(
-                        items = filteredTransactions,
-                        key = { it.id }
-                    ) { transaction ->
+                    itemsIndexed(items = rows, key = { _, it -> it.id }) { index, transaction ->
                         ModernTransactionCard(
                             transaction = transaction,
-                            onClick = { selectedTransactionForDetail = transaction }
+                            onClick = { selectedTransactionForDetail = transaction },
+                            first = index == 0,
+                            last = index == rows.lastIndex
                         )
                     }
-                } else {
-                    // Grouped by date with HorizontalDivider between sections (Same as HomeScreen)
-                    groupedTransactions.forEach { group ->
-                        val transactionsInGroup = group.transactions
-                        val dateGroup = DateFormatter.formatDateGroup(transactionsInGroup.first().dateMillis)
+                }
+            }
 
-                        item(key = "header_$dateGroup") {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                HorizontalDivider(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 20.dp)
-                                        .padding(top = 10.dp, bottom = 4.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                                    thickness = 1.dp
-                                )
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = dateGroup,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 12.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-
-                                    DayNetAmount(group.totalIncome - group.totalExpense)
-                                }
-                            }
-                        }
-
-                        items(
-                            items = transactionsInGroup,
-                            key = { it.id }
-                        ) { transaction ->
-                            ModernTransactionCard(
-                                transaction = transaction,
-                                onClick = { selectedTransactionForDetail = transaction }
-                            )
-                        }
-                    }
+            if (showCalendar) {
+                item(key = TailKey) {
+                    Spacer(modifier = Modifier.height(with(density) { tailPx.toDp() }))
                 }
             }
         }
 
-        // Top Fade Scrim: Smooth gradient fade beneath TopBar when scrolled
+        // Content passing under the pinned calendar, or under the bare header, melts into a blur.
+        val calendarDepth = if (showCalendar) {
+            calendarHeight(weeks) - with(density) { foldPx.toDp() } + 4.dp
+        } else 0.dp
+        val underHeader by remember(listState, showCalendar, foldRange) {
+            derivedStateOf {
+                if (!showCalendar) listState.canScrollBackward
+                else listState.firstVisibleItemIndex > 0 ||
+                    listState.firstVisibleItemScrollOffset > foldRange + 1f
+            }
+        }
         TopFadeScrim(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .zIndex(5f),
-            height = statusBarHeight + topBarHeight + 48.dp,
-            isScrolled = listState.canScrollBackward
+            height = statusBarHeight + topBarHeight + calendarDepth + 40.dp,
+            isScrolled = underHeader,
+            backdrop = pageBackdrop
         )
+
+        if (showCalendar) {
+            ActivityCalendar(
+                weekdays = dayHeaders,
+                leadingSlots = leadingEmptySlots,
+                days = daysInMonth,
+                selectedDay = selectedDay,
+                today = todayDay,
+                summaries = dayTxSummaryMap,
+                focusWeek = (leadingEmptySlots + (selectedDay ?: todayDay.coerceAtLeast(1)) - 1) / 7,
+                fold = if (foldRange > 0f) foldPx / foldRange else 0f,
+                onDayClick = { day -> selectedDay = day.takeIf { selectedDay != it } },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = calendarTop)
+                    .padding(horizontal = 20.dp)
+                    // A drag that starts on the calendar scrolls the list just the same.
+                    .scrollable(listState, Orientation.Vertical, reverseDirection = true)
+                    .zIndex(6f)
+            )
+        }
 
         // Sticky TopBar with Expandable Search
         CompositionLocalProvider(LocalGlassBackdrop provides pageBackdrop) {
@@ -949,152 +894,85 @@ private fun ActivitySearchHeader(
     }
 }
 
-/**
- * Individual Date Cell in Real Calendar Grid.
- */
+/** Lifts the day filter. */
 @Composable
-private fun RealCalendarCell(
-    dayNumber: Int,
-    isSelected: Boolean,
-    isToday: Boolean,
-    hasIncome: Boolean,
-    hasExpense: Boolean,
-    onClick: () -> Unit
-) {
-    val cellBg = when {
-        isSelected -> MaterialTheme.colorScheme.primary
-        else -> Color.Transparent
-    }
-
-    val textColor = when {
-        isSelected -> MaterialTheme.colorScheme.onPrimary
-        isToday -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.onSurface
-    }
-
-    Box(
-        modifier = Modifier
-            .size(36.dp)
+private fun AllDaysChip(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(R.string.activity_show_all_days),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.sp
+        ),
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = modifier
             .liquidTouch(CircleShape)
             .clip(CircleShape)
-            .background(cellBg)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
             .clickable(onClick = onClick)
-            .then(
-                if (isToday && !isSelected) {
-                    Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), CircleShape)
-                } else Modifier
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "$dayNumber",
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
-                    fontSize = 13.sp
-                ),
-                color = textColor
-            )
-
-            // Indicator dots (Income: Green, Expense: Red)
-            if (hasIncome || hasExpense) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 1.dp)
-                ) {
-                    if (hasIncome) {
-                        Box(
-                            modifier = Modifier
-                                .size(3.5.dp)
-                                .clip(CircleShape)
-                                .background(if (isSelected) MaterialTheme.colorScheme.onPrimary else MoneyTrackerTheme.colors.income)
-                        )
-                    }
-                    if (hasExpense) {
-                        Box(
-                            modifier = Modifier
-                                .size(3.5.dp)
-                                .clip(CircleShape)
-                                .background(if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.error)
-                        )
-                    }
-                }
-            }
-        }
-    }
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    )
 }
 
-/**
- * 2-Column Bento Summary Card (Interactive filter toggle without colored card background).
- */
+/** Half of the income and expense pair, which also filters the list to its own type. */
 @Composable
 private fun ActivitySummaryCard(
     title: String,
     amount: Long,
-    icon: ImageVector,
+    amountSize: MutableFloatState,
     accentColor: Color,
-    isSelected: Boolean,
+    shape: Shape,
+    selected: Boolean?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // null = no filter, false = the other half is the filter
+    val container by animateColorAsState(
+        targetValue = if (selected == true) {
+            accentColor.copy(alpha = 0.2f).compositeOver(MaterialTheme.colorScheme.surfaceContainerLow)
+        } else MaterialTheme.colorScheme.surfaceContainerLow,
+        label = "summary_container"
+    )
+    val content by animateFloatAsState(
+        targetValue = if (selected == false) 0.45f else 1f,
+        label = "summary_content"
+    )
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = shape,
+        color = container,
         border = BorderStroke(
-            width = if (isSelected) 1.5.dp else 1.dp,
-            color = if (isSelected) {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-            }
+            1.dp,
+            if (selected == true) accentColor.copy(alpha = 0.7f)
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
         ),
-        modifier = modifier.liquidTouch(RoundedCornerShape(18.dp))
+        modifier = modifier.liquidTouch(shape)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+            modifier = Modifier
+                .graphicsLayer { alpha = content }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = accentColor.copy(alpha = 0.15f),
-                    modifier = Modifier.size(22.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(13.dp)
-                        )
-                    }
-                }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 12.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = CurrencyFormatter.formatRupiah(amount),
+                text = title,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            val value = CurrencyFormatter.formatRupiah(amount)
+            Text(
+                text = value,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    fontSize = amountSize.floatValue.sp
                 ),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = accentColor,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { if (it.hasVisualOverflow && amountSize.floatValue > 11f) amountSize.floatValue -= 0.5f }
             )
         }
     }

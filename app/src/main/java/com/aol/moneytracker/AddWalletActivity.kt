@@ -33,7 +33,7 @@ class AddWalletActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        WalletStateHolder.ensureInitialized(this)
+        WalletStateHolder.requireLoaded(this)
 
         val editWalletId = intent.getStringExtra(EXTRA_WALLET_ID)
         val existingWallet = editWalletId?.let { id ->

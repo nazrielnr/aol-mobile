@@ -1,6 +1,15 @@
 package com.aol.moneytracker.presentation.components
 
 import androidx.compose.ui.unit.lerp
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import android.view.WindowManager
+import android.content.Context
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
@@ -343,6 +352,18 @@ fun AppDropdownContainer(
     val restBackdrop = if (triggerOutline == Color.Unspecified) LocalGlassBackdrop.current ?: backdrop else backdrop
     var lastDismissUptimeMs by remember { mutableLongStateOf(0L) }
     var tapCount by remember { mutableIntStateOf(0) }
+    // What was last asked for. Two quick taps can both land before [expanded] is recomposed.
+    val asked = remember { booleanArrayOf(expanded) }
+    SideEffect { asked[0] = expanded }
+    var openedUptimeMs by remember { mutableLongStateOf(0L) }
+    val changeExpanded by rememberUpdatedState(onExpandedChange)
+    val setExpanded: (Boolean) -> Unit = remember {
+        { next: Boolean ->
+            asked[0] = next
+            if (next) openedUptimeMs = SystemClock.uptimeMillis()
+            changeExpanded(next)
+        }
+    }
 
     // 0 is the trigger, 1 the open card: the one grows out of the other and can reverse mid-flight.
     val progressAnim = remember { Animatable(0f) }
@@ -423,18 +444,18 @@ fun AppDropdownContainer(
                 val sinceDismiss = now - lastDismissUptimeMs
                 tapCount++
                 // Guard against same-gesture ACTION_DOWN (onDismissRequest) + ACTION_UP (onClick) double-fire
-                if (!expanded && sinceDismiss in 0L..75L) {
+                if (!asked[0] && sinceDismiss in 0L..75L) {
                     Log.d(
                         TAG,
                         "[$dropdownName] Trigger onClick #$tapCount IGNORED (just closed by onDismissRequest ${sinceDismiss}ms ago)"
                     )
                 } else {
-                    val nextState = !expanded
+                    val nextState = !asked[0]
                     Log.d(
                         TAG,
                         "[$dropdownName] Trigger onClick #$tapCount: expanded $expanded -> $nextState (sinceDismiss=${sinceDismiss}ms)"
                     )
-                    onExpandedChange(nextState)
+                    setExpanded(nextState)
                 }
             }
         }
@@ -442,13 +463,16 @@ fun AppDropdownContainer(
         if (isPopupMounted) {
             Popup(
                 popupPositionProvider = positionProvider,
-                onDismissRequest = {
+                onDismissRequest = onDismiss@{
+                    // A closing card still hears touches around it. Counting one as a dismissal
+                    // would throw away the tap that is reopening the menu.
+                    if (!asked[0]) return@onDismiss
                     lastDismissUptimeMs = SystemClock.uptimeMillis()
                     Log.d(
                         TAG,
                         "[$dropdownName] onDismissRequest -> closing (uptime=$lastDismissUptimeMs)"
                     )
-                    onExpandedChange(false)
+                    setExpanded(false)
                 },
                 properties = PopupProperties(
                     // Only focusable while expanded == true so a closing popup NEVER blocks rapid re-open taps
@@ -464,6 +488,10 @@ fun AppDropdownContainer(
                     MaterialTheme.colorScheme.surfaceContainerLowest
                 }
 
+                // A closing card is only for show: its window lets every touch through, so the
+                // trigger beneath can be tapped again straight away.
+                PopupTouchable(expanded)
+
                 var popupOrigin by remember { mutableStateOf(Offset.Zero) }
                 val renderer = rememberLiquidGlassRenderer()
                 val glassLayer = rememberGraphicsLayer()
@@ -472,6 +500,25 @@ fun AppDropdownContainer(
                 Box(
                     modifier = Modifier
                         .graphicsLayer { alpha = if (progressAnim.value >= Handoff * 0.85f) 1f else 0f }
+                        // The rows take taps only from a card that has opened. Until then, and for
+                        // a moment on the trigger's own place, a tap is the trigger being tapped
+                        // again: it turns the card round instead of picking the first row.
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val onTrigger = triggerRect.contains(down.position)
+                                val justOpened = SystemClock.uptimeMillis() - openedUptimeMs < RepeatTapMillis
+                                if (asked[0] && progressAnim.value >= RowsReady && !(onTrigger && justOpened)) {
+                                    return@awaitEachGesture
+                                }
+                                down.consume()
+                                do {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    event.changes.forEach { it.consume() }
+                                } while (event.changes.any { it.pressed })
+                                if (onTrigger) setExpanded(!asked[0])
+                            }
+                        }
                         .onGloballyPositioned {
                             popupOrigin = it.positionOnScreen()
                             isPopupDrawing = true
@@ -621,7 +668,7 @@ fun AppDropdownContainer(
                     ) {
                         content {
                             Log.d(TAG, "[$dropdownName] Closed by menu action")
-                            onExpandedChange(false)
+                            setExpanded(false)
                         }
                     }
                 }
@@ -629,6 +676,30 @@ fun AppDropdownContainer(
         }
     }
 }
+
+/** Sets whether the popup's window takes touches at all. */
+@Composable
+private fun PopupTouchable(touchable: Boolean) {
+    val view = LocalView.current
+    LaunchedEffect(view, touchable) {
+        val root = view.rootView
+        val params = root.layoutParams as? WindowManager.LayoutParams ?: return@LaunchedEffect
+        if (!root.isAttachedToWindow) return@LaunchedEffect
+        params.flags = if (touchable) {
+            params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        } else {
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        }
+        (root.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
+            .updateViewLayout(root, params)
+    }
+}
+
+/** How far open the card must be before its rows take taps. */
+private const val RowsReady = 0.85f
+
+/** A second tap on the trigger's place this soon after opening is meant for the trigger. */
+private const val RepeatTapMillis = 400L
 
 /** The first and last slice of the motion, when the body still has the trigger's exact shape. */
 private const val Handoff = 0.12f

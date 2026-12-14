@@ -35,7 +35,13 @@ class AddTransactionActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        WalletStateHolder.ensureInitialized(this)
+        WalletStateHolder.requireLoaded(this)
+        // The form needs an account to book against, so with none it asks for one first.
+        if (WalletStateHolder.wallets.isEmpty()) {
+            AddWalletActivity.start(this)
+            finish()
+            return
+        }
 
         val isEditMode = intent?.getBooleanExtra(EXTRA_IS_EDIT, false) == true
         val txId = intent?.getLongExtra(EXTRA_TX_ID, 0L) ?: 0L

@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.unit.Dp
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
  */
 class GlassBackdrop internal constructor(internal val layer: GraphicsLayer) {
     internal var position by mutableStateOf(Offset.Zero)
+    internal var coordinates: LayoutCoordinates? = null
 }
 
 @Composable
@@ -48,7 +50,10 @@ fun rememberGlassBackdrop(): GlassBackdrop {
 /** Marks a composable as the source the glass samples from. [background] fills transparent areas. */
 fun Modifier.glassBackdrop(backdrop: GlassBackdrop, background: Color): Modifier =
     this
-        .onGloballyPositioned { backdrop.position = it.positionOnScreen() }
+        .onGloballyPositioned {
+            backdrop.coordinates = it
+            backdrop.position = it.positionOnScreen()
+        }
         .drawWithContent {
             backdrop.layer.record {
                 drawRect(background)

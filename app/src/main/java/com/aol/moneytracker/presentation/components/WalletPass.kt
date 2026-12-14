@@ -197,7 +197,11 @@ fun WalletPass(
             Spacer(Modifier.width(12.dp))
             Text(
                 text = balance,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    // A long balance steps down, leaving the name room.
+                    fontSize = if (balance.length > 12) 14.sp else 16.sp
+                ),
                 color = ink,
                 maxLines = 1,
                 modifier = words

@@ -36,7 +36,7 @@ class TransferWalletActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        WalletStateHolder.ensureInitialized(this)
+        WalletStateHolder.requireLoaded(this)
 
         val wallets = WalletStateHolder.wallets
         if (wallets.size < 2) {

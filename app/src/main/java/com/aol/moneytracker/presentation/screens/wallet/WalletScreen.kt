@@ -1,7 +1,11 @@
 package com.aol.moneytracker.presentation.screens.wallet
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import android.content.Context
@@ -12,7 +16,8 @@ import com.aol.moneytracker.domain.model.Wallet
 import com.aol.moneytracker.domain.model.WalletWithBalance
 import com.aol.moneytracker.util.ThemeManager
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -29,8 +34,7 @@ data class WalletItem(
     val customType: String? = null,
     val customAccountNumber: String? = null,
     val showCategoryOnCard: Boolean = true,
-    val showAccountNumberOnCard: Boolean = true,
-    val isBalanceHidden: Boolean = false
+    val showAccountNumberOnCard: Boolean = true
 )
 
 fun WalletWithBalance.toWalletItem(context: Context): WalletItem {
@@ -52,8 +56,7 @@ fun WalletWithBalance.toWalletItem(context: Context): WalletItem {
         customType = wallet.customType,
         customAccountNumber = wallet.customAccountNumber,
         showCategoryOnCard = wallet.showCategoryOnCard,
-        showAccountNumberOnCard = wallet.showAccountNumberOnCard,
-        isBalanceHidden = wallet.isBalanceHidden
+        showAccountNumberOnCard = wallet.showAccountNumberOnCard
     )
 }
 
@@ -71,7 +74,6 @@ fun WalletItem.toDomainWallet(): Wallet = Wallet(
     openingBalance = balance,
     showCategoryOnCard = showCategoryOnCard,
     showAccountNumberOnCard = showAccountNumberOnCard,
-    isBalanceHidden = isBalanceHidden,
     sortOrder = 0,
     createdAt = 0L
 )
@@ -101,44 +103,44 @@ object WalletStateHolder {
     val wallets = mutableStateListOf<WalletItem>()
     private var initialized = false
 
+    /** False until the first read is in, so an empty list is not mistaken for having no wallets. */
+    var isLoaded by mutableStateOf(false)
+        private set
+
     @Synchronized
     fun ensureInitialized(context: Context) {
         if (initialized) return
+        val app = context.applicationContext as? MoneyTrackerApp ?: return
         initialized = true
 
-        val app = context.applicationContext as? MoneyTrackerApp
-        if (app == null) return
-
-        // One synchronous load so every existing screen can keep reading
-        // `wallets` during composition. Subsequent changes arrive as a Flow.
-        val loaded = runBlocking(Dispatchers.IO) {
-            runCatching {
-                app.walletRepository.ensureDefaultWallets()
-                app.walletRepository.getWalletsWithBalance()
-            }.getOrDefault(emptyList())
-        }
-
-        wallets.clear()
-        wallets.addAll(loaded.map { it.toWalletItem(context) })
-
         app.applicationScope.launch {
-            app.walletRepository.observeWalletsWithBalance().collect { list ->
-                wallets.clear()
-                wallets.addAll(list.map { it.toWalletItem(context) })
-            }
+            app.walletRepository.observeWalletsWithBalance()
+                .map { list -> list.map { it.toWalletItem(app) } }
+                .flowOn(Dispatchers.Default)
+                .collect(::show)
         }
     }
 
-    fun toggleBalanceVisibility(context: Context, walletId: String) {
+    /**
+     * For screens that cannot draw their first frame without the wallets. It only has to wait when
+     * the process was restored straight into one of them.
+     */
+    fun requireLoaded(context: Context) {
         ensureInitialized(context)
-        val index = wallets.indexOfFirst { it.id == walletId }
-        if (index == -1) return
-        val nextHidden = !wallets[index].isBalanceHidden
-        wallets[index] = wallets[index].copy(isBalanceHidden = nextHidden)
-
+        if (isLoaded) return
         val app = context.applicationContext as? MoneyTrackerApp ?: return
-        app.applicationScope.launch {
-            runCatching { app.walletRepository.setBalanceHidden(walletId, nextHidden) }
+        show(
+            runBlocking(Dispatchers.IO) {
+                app.walletRepository.getWalletsWithBalance().map { it.toWalletItem(app) }
+            }
+        )
+    }
+
+    private fun show(items: List<WalletItem>) {
+        Snapshot.withMutableSnapshot {
+            wallets.clear()
+            wallets.addAll(items)
+            isLoaded = true
         }
     }
 

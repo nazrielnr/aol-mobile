@@ -7,7 +7,6 @@
     <string name="action_save">Save</string>
     <string name="action_back">Back</string>
     <string name="action_detail">Detail</string>
-    <string name="empty_state_default_message">No transactions recorded yet</string>
 
     <!-- Bottom Navigation & Speed Dial -->
     <string name="nav_home">Home</string>
@@ -65,7 +64,7 @@
     <string name="home_total_balance">Total Balance</string>
     <string name="home_your_money">Your Money</string>
     <string name="home_transactions">Transactions</string>
-    <string name="home_empty_transactions">No transaction activity recorded yet.</string>
+    <string name="home_empty_transactions">Tap + to add your first one.</string>
 
     <!-- Wallet Screen -->
     <string name="wallet_action_transfer">Transfer</string>
@@ -75,15 +74,14 @@
     <string name="activity_title">Activity</string>
     <string name="activity_search_placeholder">Search transactions, notes, amount…</string>
     <string name="cd_close_search">Close Search</string>
-    <string name="activity_selected_date_status">Date %1$d %2$s (%3$d transactions)</string>
     <string name="activity_empty_period">No transactions in this period yet</string>
 
     <!-- Stats / Reports Screen -->
     <string name="stats_title">Analytics Report</string>
     <string name="cd_bar_chart">Bar Chart</string>
     <string name="cd_donut_chart">Donut Chart</string>
-    <string name="stats_empty_expense">No expense records in this period yet.</string>
-    <string name="stats_empty_income">No income records in this period yet.</string>
+    <string name="stats_empty_expense">Expenses in this period will be broken down here.</string>
+    <string name="stats_empty_income">Income in this period will be broken down here.</string>
     <string name="stats_all_expenses">All Expenses</string>
     <string name="stats_all_income">All Income</string>
     <string name="stats_total_expenses">Total Expenses</string>
@@ -123,7 +121,6 @@
     <string name="activity_show_all_days">Show All ✕</string>
     <string name="activity_empty_date_format">No transactions on %1$d %2$s</string>
     <string name="activity_empty_search_format">No transactions matching \"%1$s\"</string>
-    <string name="activity_single_day_header_format">Transactions %1$d %2$s</string>
     <string name="dialog_delete_transaction_title">Delete transaction?</string>
     <string name="dialog_delete_transaction_message">This transaction will be removed from your financial records.</string>
     <string name="action_clear">Clear</string>
@@ -144,7 +141,7 @@
     <string name="wallet_cash_name">Cash on Hand</string>
     <string name="wallet_cash_number">Physical Wallet</string>
     <string name="wallet_cash_type">Cash</string>
-    <string name="wallet_total_balance_all">Total Balance Across Accounts</string>
+    <string name="wallet_total_balance_all">Total Balance</string>
     <string name="wallet_config_provider_label">Bank or e-wallet</string>
     <string name="wallet_config_type_label">Category</string>
     <string name="wallet_config_balance_label">Current balance</string>
@@ -287,5 +284,11 @@
     <string name="wallet_hide_balance">Hide balance</string>
     <string name="wallet_show_balance">Show balance</string>
     <string name="wallet_open_card">Open card</string>
-    <string name="wallet_no_transactions">No transactions on this account yet</string>
+    <string name="wallet_no_transactions">Activity on this account will show up here.</string>
+    <string name="speed_dial_hint">Slide to choose</string>
+    <string name="empty_transactions_title">No transactions yet</string>
+    <string name="empty_search_title">Nothing found</string>
+    <string name="empty_expense_title">No expenses yet</string>
+    <string name="empty_income_title">No income yet</string>
+    <string name="notifications_empty_hint">Recorded transactions will show up here.</string>
 </resources>

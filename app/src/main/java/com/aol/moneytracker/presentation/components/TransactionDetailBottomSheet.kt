@@ -315,7 +315,7 @@ fun TransactionDetailBottomSheet(
             if (onRetryClick != null) {
                 ModalTopBarButton(
                     icon = Icons.Outlined.Refresh,
-                    onClick = { dismiss { onRetryClick() } },
+                    onClick = { closeFor(onRetryClick) },
                     contentDescription = stringResource(R.string.voice_action_retry)
                 )
             }

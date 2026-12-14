@@ -7,7 +7,6 @@
     <string name="action_save">Simpan</string>
     <string name="action_back">Kembali</string>
     <string name="action_detail">Detail</string>
-    <string name="empty_state_default_message">Belum ada transaksi yang tercatat</string>
 
     <!-- Bottom Navigation & Speed Dial -->
     <string name="nav_home">Beranda</string>
@@ -65,7 +64,7 @@
     <string name="home_total_balance">Total Saldo</string>
     <string name="home_your_money">Keuangan Anda</string>
     <string name="home_transactions">Transaksi</string>
-    <string name="home_empty_transactions">Belum ada catatan aktivitas transaksi.</string>
+    <string name="home_empty_transactions">Ketuk + untuk mencatat.</string>
 
     <!-- Wallet Screen -->
     <string name="wallet_action_transfer">Transfer</string>
@@ -75,15 +74,14 @@
     <string name="activity_title">Aktivitas</string>
     <string name="activity_search_placeholder">Cari transaksi, catatan, nominal…</string>
     <string name="cd_close_search">Tutup Pencarian</string>
-    <string name="activity_selected_date_status">Tanggal %1$d %2$s (%3$d transaksi)</string>
     <string name="activity_empty_period">Belum ada transaksi pada periode ini</string>
 
     <!-- Stats / Reports Screen -->
     <string name="stats_title">Laporan Analisis</string>
     <string name="cd_bar_chart">Grafik Batang</string>
     <string name="cd_donut_chart">Grafik Donat</string>
-    <string name="stats_empty_expense">Belum ada catatan pengeluaran pada periode ini.</string>
-    <string name="stats_empty_income">Belum ada catatan pemasukan pada periode ini.</string>
+    <string name="stats_empty_expense">Pengeluaran pada periode ini akan diringkas di sini.</string>
+    <string name="stats_empty_income">Pemasukan pada periode ini akan diringkas di sini.</string>
     <string name="stats_all_expenses">Semua Pengeluaran</string>
     <string name="stats_all_income">Semua Pemasukan</string>
     <string name="stats_total_expenses">Total Pengeluaran</string>
@@ -123,7 +121,6 @@
     <string name="activity_show_all_days">Tampilkan Semua ✕</string>
     <string name="activity_empty_date_format">Tidak ada transaksi pada tanggal %1$d %2$s</string>
     <string name="activity_empty_search_format">Tidak ada transaksi yang cocok dengan \"%1$s\"</string>
-    <string name="activity_single_day_header_format">Transaksi %1$d %2$s</string>
     <string name="dialog_delete_transaction_title">Hapus transaksi?</string>
     <string name="dialog_delete_transaction_message">Transaksi ini akan dihapus dari catatan keuangan Anda.</string>
     <string name="action_clear">Bersihkan</string>
@@ -144,7 +141,7 @@
     <string name="wallet_cash_name">Uang Tunai (Cash)</string>
     <string name="wallet_cash_number">Dompet Fisik</string>
     <string name="wallet_cash_type">Pegangan Harian</string>
-    <string name="wallet_total_balance_all">Total Saldo Semua Akun</string>
+    <string name="wallet_total_balance_all">Total Saldo</string>
     <string name="wallet_config_provider_label">Bank atau e-wallet</string>
     <string name="wallet_config_type_label">Kategori</string>
     <string name="wallet_config_balance_label">Saldo saat ini</string>
@@ -287,5 +284,11 @@
     <string name="wallet_hide_balance">Sembunyikan saldo</string>
     <string name="wallet_show_balance">Tampilkan saldo</string>
     <string name="wallet_open_card">Buka kartu</string>
-    <string name="wallet_no_transactions">Belum ada transaksi di akun ini</string>
+    <string name="wallet_no_transactions">Transaksi rekening ini akan muncul di sini.</string>
+    <string name="speed_dial_hint">Geser untuk memilih</string>
+    <string name="empty_transactions_title">Belum ada transaksi</string>
+    <string name="empty_search_title">Tidak ditemukan</string>
+    <string name="empty_expense_title">Belum ada pengeluaran</string>
+    <string name="empty_income_title">Belum ada pemasukan</string>
+    <string name="notifications_empty_hint">Transaksi yang tercatat akan muncul di sini.</string>
 </resources>
