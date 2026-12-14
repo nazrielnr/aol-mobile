@@ -74,10 +74,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
+import com.aol.moneytracker.BuildConfig
 import com.aol.moneytracker.R
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
 import com.aol.moneytracker.util.AppLanguage
 import com.aol.moneytracker.util.LanguageManager
+import com.aol.moneytracker.util.VoiceAiParser
 import com.aol.moneytracker.util.ParsedVoiceTransaction
 import com.aol.moneytracker.util.VoiceParser
 import kotlin.math.PI
@@ -213,7 +215,12 @@ fun VoiceAssistantPopupOverlay(
                     isSpeaking = false
                     isListening = false
                     voiceAmplitude = 0f
-                    finalParsedResult = VoiceParser.parse(best)
+                    // AI parse first (natural phrasing, spoken numbers); the regex
+                    // parser takes over whenever the AI route is unavailable.
+                    coroutineScope.launch {
+                        finalParsedResult = VoiceAiParser.parse(best, BuildConfig.VOICE_AI_API_KEY)
+                            ?: VoiceParser.parse(best)
+                    }
                 }
             }
 
