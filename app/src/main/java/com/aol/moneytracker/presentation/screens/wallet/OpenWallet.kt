@@ -529,23 +529,44 @@ internal fun OpenWallet(
     }
 }
 
+/** The most dots in sight at once. With more wallets the row slides along with the pager. */
+private const val DotsInSight = 7
+
 /** Dots that flow into each other as the pager moves. */
 @Composable
 private fun PageDots(pager: PagerState, count: Int, modifier: Modifier = Modifier) {
     val ink = MaterialTheme.colorScheme.onSurface
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+        horizontalArrangement = Arrangement.Center
     ) {
         repeat(count) { index ->
             fun near() = (1f - (pager.position - index).absoluteValue).coerceIn(0f, 1f)
+
+            // How big this dot is: 0 once it has slid out, smaller at an end that has more beyond it.
+            fun shown(): Float {
+                if (count <= DotsInSight) return 1f
+                val last = (count - DotsInSight).toFloat()
+                val start = (pager.position - DotsInSight / 2).coerceIn(0f, last)
+                fun end(fromEdge: Float, beyond: Float): Float {
+                    val shrunk = ((fromEdge + 1f) / 2f).coerceIn(0f, 1f)
+                    return 1f - (1f - shrunk) * beyond.coerceIn(0f, 1f)
+                }
+                return minOf(
+                    end(index - start, start),
+                    end(start + DotsInSight - 1 - index, last - start)
+                )
+            }
             Box(
                 modifier = Modifier
                     .layout { measurable, constraints ->
-                        val width = mix(6.dp.toPx(), 16.dp.toPx(), near()).roundToInt()
-                        val height = 6.dp.roundToPx()
+                        val size = shown()
+                        val width = (mix(6.dp.toPx(), 16.dp.toPx(), near()) * size).roundToInt()
+                        val height = (6.dp.toPx() * size).roundToInt()
+                        val slot = width + (6.dp.toPx() * size).roundToInt()
+                        val line = 6.dp.roundToPx()
                         val placeable = measurable.measure(constraints.copy(width, width, height, height))
-                        layout(width, height) { placeable.place(0, 0) }
+                        layout(slot, line) { placeable.place((slot - width) / 2, (line - height) / 2) }
                     }
                     .graphicsLayer { alpha = mix(0.25f, 0.85f, near()) }
                     .background(ink, CircleShape)

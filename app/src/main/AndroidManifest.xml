@@ -41,6 +41,13 @@
             android:theme="@style/Theme.MoneyTracker"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Dedicated Subscriptions Activity for native Android Cross-Activity Predictive Back -->
+        <activity
+            android:name=".SubscriptionsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MoneyTracker"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Dedicated Transfer Wallet Activity for native Android Cross-Activity Predictive Back -->
         <activity
             android:name=".TransferWalletActivity"

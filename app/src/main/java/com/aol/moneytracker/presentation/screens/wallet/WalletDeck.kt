@@ -1,6 +1,8 @@
 package com.aol.moneytracker.presentation.screens.wallet
 
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import kotlinx.coroutines.Job
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.zIndex
@@ -33,6 +35,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
+import com.aol.moneytracker.presentation.components.SupportsProgressiveBlur
+import com.aol.moneytracker.presentation.components.TopFadeScrim
+import com.aol.moneytracker.presentation.components.glassBackdrop
+import com.aol.moneytracker.presentation.components.rememberGlassBackdrop
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -71,6 +78,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.view.HapticFeedbackConstants
@@ -81,6 +89,7 @@ import com.aol.moneytracker.domain.model.Transaction
 import com.aol.moneytracker.presentation.components.LocalGlassBackdrop
 import com.aol.moneytracker.presentation.components.TransactionDetailBottomSheet
 import com.aol.moneytracker.presentation.components.WalletPass
+import com.aol.moneytracker.presentation.components.PrintedLogoCentre
 import com.aol.moneytracker.presentation.components.WalletPassRatio
 import com.aol.moneytracker.presentation.components.WalletPassShape
 import com.aol.moneytracker.presentation.components.liquidTouch
@@ -100,13 +109,22 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /** Space between the tops of two stacked cards: exactly the top strip of a card. */
-private val StackPeek = 68.dp
 private val SidePadding = 20.dp
+// The most a pinned card leaves showing above the one that slid over it, and the room kept under
+// the pile for the navigation bar.
+private val PileEdge = 8.dp
+private val PileFootroom = 112.dp
 
-private val LiftSpring = spring<Float>(dampingRatio = 0.9f, stiffness = 300f, visibilityThreshold = 0.001f)
+internal val LiftSpring = spring<Float>(dampingRatio = 0.9f, stiffness = 300f, visibilityThreshold = 0.001f)
 
 /** How much further than the next card the rest go, to be wholly off the screen. */
 private val AwayExtra = 48.dp
+
+/**
+ * A block between the header and the deck. It scrolls away as the cards come up, so the pile still
+ * has the whole page. Its height is fixed, as the cards are placed from it.
+ */
+class DeckSection(val height: Dp, val content: @Composable () -> Unit)
 
 /**
  * The wallet as a deck of cards. Tapping a card lifts it out of the deck while the others drop away;
@@ -121,6 +139,9 @@ fun WalletScreen(
     modifier: Modifier = Modifier,
     transactions: List<Transaction> = emptyList(),
     isActive: Boolean = true,
+    section: DeckSection? = null,
+    onAdd: (() -> Unit)? = null,
+    scroll: ScrollState = rememberScrollState(),
     onCardOpenChange: (Boolean) -> Unit = {},
     onDeleteTransaction: (Long) -> Unit = {}
 ) {
@@ -139,7 +160,9 @@ fun WalletScreen(
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     val openIndex = wallets.indexOfFirst { it.id == openId }
     val lift = remember { Animatable(if (openId == null) 0f else 1f) }
-    val scroll = rememberScrollState()
+    // What passes under the header is blurred there. Recorded only where that can be drawn.
+    val deckBackdrop = rememberGlassBackdrop()
+    val scrolled by remember(scroll) { derivedStateOf { scroll.value > 4 } }
     val collapse = remember { HeaderCollapse() }
     // Which card the deck fans out around; it glides when a tap redirects a move half way.
     val focus = remember { Animatable(openIndex.coerceAtLeast(0).toFloat()) }
@@ -227,11 +250,31 @@ fun WalletScreen(
         val viewportHeight = maxHeight
         val cardWidth = maxWidth - SidePadding * 2
         val cardHeight = cardWidth / WalletPassRatio
-        val stackTop = statusBarHeight + 112.dp
+        // What shows of a stacked card grows with it, so its logo stays in the middle of that strip.
+        val stackPeek = cardWidth * (PrintedLogoCentre * 2f)
+        // The header ends here and the section starts, with the deck under it.
+        val sectionTop = statusBarHeight + 88.dp
+        // Where the cards gather, and where they start without a section.
+        val pinTop = statusBarHeight + 112.dp
+        val stackTop = if (section == null) pinTop else sectionTop + section.height
         val openTop = statusBarHeight + 76.dp
+        // The first card never moves. The others scroll up onto it, each sliding over the one
+        // before and leaving only its edge showing. Every card keeps an edge, so with many wallets
+        // the edges close up for the last card to still fit on screen.
+        val pileRoom = (viewportHeight - pinTop - cardHeight - PileFootroom).coerceAtLeast(0.dp)
+        val pileEdge = minOf(PileEdge, pileRoom / maxOf(wallets.lastIndex, 1))
+        fun pinY(index: Int): Dp = pinTop + pileEdge * index
 
         if (wallets.isEmpty()) {
-            if (WalletStateHolder.isLoaded) EmptyWallet(onAdd = { AddWalletActivity.start(context) })
+            if (WalletStateHolder.isLoaded) {
+                Column(Modifier.fillMaxSize()) {
+                    if (section != null) {
+                        Spacer(Modifier.height(sectionTop))
+                        section.content()
+                    }
+                    EmptyWallet(onAdd = { AddWalletActivity.start(context) })
+                }
+            }
             return@BoxWithConstraints
         }
 
@@ -239,33 +282,43 @@ fun WalletScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(
+                    if (SupportsProgressiveBlur) {
+                        // The page of an open card comes in under the deck, so while there is
+                        // one the deck must not paint over it.
+                        Modifier.glassBackdrop(
+                            deckBackdrop,
+                            MaterialTheme.colorScheme.background,
+                            fill = { openId == null }
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
                 .verticalScroll(scroll, enabled = !isOpen || closing)
         ) {
-            val contentHeight = stackTop + StackPeek * (wallets.size - 1) + cardHeight + 120.dp
-            Spacer(Modifier.height(maxOf(contentHeight, viewportHeight)))
+            // Just far enough for the last card to reach the pile.
+            val last = wallets.lastIndex
+            val travelRoom = (stackTop + stackPeek * last - pinY(last)).coerceAtLeast(0.dp)
+            Spacer(Modifier.height(viewportHeight + travelRoom))
 
-            // Flat buttons: glass here would sample a capture that contains itself.
-            CompositionLocalProvider(LocalGlassBackdrop provides null) {
-                DeckHeader(
-                    total = BalanceVisibility.format(wallets.sumOf { it.balance }),
-                    onToggleBalance = {
-                        if (lift.value < 0.5f) BalanceVisibility.toggle(context)
-                    },
-                    canTransfer = wallets.size >= 2,
-                    onTransfer = { if (lift.value < 0.5f) TransferWalletActivity.start(context) },
-                    onAdd = { if (lift.value < 0.5f) AddWalletActivity.start(context) },
-                    modifier = Modifier
-                        .padding(top = statusBarHeight + 16.dp)
-                        .graphicsLayer {
-                            alpha = (1f - lift.value * 1.6f).coerceIn(0f, 1f)
-                            translationY = -24.dp.toPx() * lift.value
-                        }
-                )
+            // Where a card rests in the deck, in the scrolled content.
+            fun Density.restY(index: Int): Float =
+                maxOf((stackTop + stackPeek * index).toPx(), scroll.value + pinY(index).toPx())
+
+            if (section != null) {
+                Box(
+                    Modifier
+                        .padding(top = sectionTop)
+                        .height(section.height)
+                        .graphicsLayer { alpha = (1f - lift.value * 1.6f).coerceIn(0f, 1f) }
+                ) {
+                    CompositionLocalProvider(LocalGlassBackdrop provides null) { section.content() }
+                }
             }
 
             wallets.forEachIndexed { index, wallet ->
                 val selected = wallet.id == openId
-                val deckY = stackTop + StackPeek * index
                 // Cards leave sideways a little sooner than the chosen one arrives.
                 fun travel() = (lift.value * 1.35f).coerceAtMost(1f)
                 // 1 for the cards beyond the neighbours, which are never seen beside the open one.
@@ -274,11 +327,22 @@ fun WalletScreen(
                     wallet = wallet,
                     // Sweeps the card the deck fans around. Tied to the focus, not to which card is
                     // chosen, so a tap on another card half way does not make the light jump.
-                    sheen = { -0.5f + 2.2f * (lift.value - (index - focus.value)) },
+                    // A card down to its edge in the pile casts no shadow: dozens of them, one
+                    // on another, were most of the drawing on a slow phone.
+                    raised = {
+                        index == last || with(density) {
+                            restY(index + 1) - restY(index) > pileEdge.toPx() + 1f
+                        }
+                    },
+                    // The light never reaches cards further out, so they are spared the redraw.
+                    sheen = {
+                        val away = index - focus.value
+                        if (away.absoluteValue > 1.5f) -1f else -0.5f + 2.2f * (lift.value - away)
+                    },
                     modifier = Modifier
                         .padding(horizontal = SidePadding)
                         .offset {
-                            val from = deckY.toPx()
+                            val from = restY(index)
                             val to = scroll.value + openTop.toPx()
                             // The neighbours go to exactly where swiping will find them. The rest
                             // slide straight out, all the same distance, so the deck parts as one.
@@ -298,6 +362,25 @@ fun WalletScreen(
                             rotationY = away * 10f
                             cameraDistance = 16f * this.density
                         }
+                        // Under the pile only a strip of a card shows, so only that is painted:
+                        // whole cards stacked on one another made scrolling and opening stutter.
+                        .drawWithContent {
+                            val beside = (index - focus.value).absoluteValue <= 1.5f &&
+                                lift.value > 0.001f
+                            val showing =
+                                if (index < last && !beside) restY(index + 1) - restY(index)
+                                else size.height
+                            // Past the next card's rounded corners, and room for the shadow.
+                            val bottom = showing + 32.dp.toPx()
+                            if (bottom >= size.height) {
+                                drawContent()
+                            } else {
+                                val spill = 24.dp.toPx()
+                                clipRect(-spill, -spill, size.width + spill, bottom) {
+                                    this@drawWithContent.drawContent()
+                                }
+                            }
+                        }
                         .fillMaxWidth()
                         .liquidTouch(WalletPassShape, pull = false)
                         .clickable(
@@ -307,6 +390,34 @@ fun WalletScreen(
                         ) { if (!openOnTop) open(wallet.id) }
                 )
             }
+        }
+
+        TopFadeScrim(
+            modifier = Modifier.graphicsLayer { alpha = (1f - lift.value * 1.6f).coerceIn(0f, 1f) },
+            height = pinTop,
+            isScrolled = scrolled,
+            backdrop = deckBackdrop
+        )
+
+        // Flat buttons: glass here would sample a capture that contains itself.
+        CompositionLocalProvider(LocalGlassBackdrop provides null) {
+            DeckHeader(
+                total = BalanceVisibility.format(wallets.sumOf { it.balance }),
+                onToggleBalance = {
+                    if (lift.value < 0.5f) BalanceVisibility.toggle(context)
+                },
+                canTransfer = wallets.size >= 2,
+                onTransfer = { if (lift.value < 0.5f) TransferWalletActivity.start(context) },
+                onAdd = {
+                    if (lift.value < 0.5f) onAdd?.invoke() ?: AddWalletActivity.start(context)
+                },
+                modifier = Modifier
+                    .padding(top = statusBarHeight + 16.dp)
+                    .graphicsLayer {
+                        alpha = (1f - lift.value * 1.6f).coerceIn(0f, 1f)
+                        translationY = -24.dp.toPx() * lift.value
+                    }
+            )
         }
 
         if (isOpen) {
@@ -380,7 +491,8 @@ internal fun WalletCardFor(
     wallet: WalletItem,
     sheen: () -> Float,
     modifier: Modifier,
-    compact: () -> Float = { 0f }
+    compact: (() -> Float)? = null,
+    raised: () -> Boolean = { true }
 ) {
     val context = LocalContext.current
     val category = wallet.customType ?: stringResource(wallet.typeRes)
@@ -391,8 +503,11 @@ internal fun WalletCardFor(
         footerStart = wallet.customAccountNumber
             ?.takeIf { wallet.showAccountNumberOnCard && it.isNotBlank() },
         footerEnd = category.takeIf { wallet.showCategoryOnCard && it.isNotBlank() },
+        design = wallet.cardDesign,
+        name = wallet.customLabelOrNull(context),
         sheen = sheen,
         compact = compact,
+        raised = raised,
         modifier = modifier
     )
 }
@@ -458,7 +573,7 @@ private fun DeckHeader(
         }
         RoundButton(
             icon = Icons.Default.Add,
-            label = stringResource(R.string.wallet_action_new_account),
+            label = stringResource(R.string.mine_add_title),
             onClick = onAdd,
             shape = GroupEndShape
         )

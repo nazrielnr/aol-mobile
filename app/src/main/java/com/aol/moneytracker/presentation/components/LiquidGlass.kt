@@ -47,8 +47,16 @@ fun rememberGlassBackdrop(): GlassBackdrop {
     return remember(layer) { GlassBackdrop(layer) }
 }
 
-/** Marks a composable as the source the glass samples from. [background] fills transparent areas. */
-fun Modifier.glassBackdrop(backdrop: GlassBackdrop, background: Color): Modifier =
+/**
+ * Marks a composable as the source the glass samples from. [background] fills transparent areas,
+ * unless [fill] says no: it shows on screen too, so it has to step aside when something drawn
+ * underneath is to be seen.
+ */
+fun Modifier.glassBackdrop(
+    backdrop: GlassBackdrop,
+    background: Color,
+    fill: () -> Boolean = { true }
+): Modifier =
     this
         .onGloballyPositioned {
             backdrop.coordinates = it
@@ -56,7 +64,7 @@ fun Modifier.glassBackdrop(backdrop: GlassBackdrop, background: Color): Modifier
         }
         .drawWithContent {
             backdrop.layer.record {
-                drawRect(background)
+                if (fill()) drawRect(background)
                 this@drawWithContent.drawContent()
             }
             drawLayer(backdrop.layer)

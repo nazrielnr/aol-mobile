@@ -33,7 +33,7 @@ fun resolveOfficialBankName(providerKey: String, fallbackName: String? = null): 
 }
 
 fun WalletItem.officialBankName(context: Context): String {
-    return resolveOfficialBankName(providerKey, context.getString(nameRes))
+    return resolveOfficialBankName(providerKey)
 }
 
 fun WalletItem.customLabelOrNull(context: Context): String? {

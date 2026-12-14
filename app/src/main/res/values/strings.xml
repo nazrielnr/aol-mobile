@@ -10,7 +10,7 @@
 
     <!-- Bottom Navigation & Speed Dial -->
     <string name="nav_home">Home</string>
-    <string name="nav_wallet">Wallet</string>
+    <string name="nav_wallet">My Stuff</string>
     <string name="nav_activity">Activity</string>
     <string name="nav_reports">Reports</string>
     <string name="nav_settings">Settings</string>
@@ -142,6 +142,8 @@
     <string name="wallet_new_account_initial_balance">Initial balance</string>
     <string name="wallet_category_tab_bank">Bank</string>
     <string name="wallet_category_tab_ewallet">E-Wallet</string>
+    <string name="wallet_category_tab_emoney">E-Card</string>
+    <string name="wallet_emoney_type">Electronic Card</string>
     <string name="wallet_category_tab_cash">Cash</string>
 
     <!-- Voice Assistant Popup (Catat Suara AI) -->
@@ -221,7 +223,15 @@
     <string name="wallet_name_optional">Name (optional)</string>
     <string name="wallet_custom_category_hint">Custom category</string>
     <string name="wallet_delete">Delete account</string>
+    <string name="wallet_design_label">Card design</string>
+    <string name="wallet_design_auto">Automatic</string>
+    <string name="wallet_design_plain">Plain color</string>
+    <string name="wallet_design_custom">My image</string>
+    <string name="wallet_design_upload">Upload image</string>
+    <string name="wallet_design_failed">That image could not be opened</string>
     <string name="wallet_show_category">Show category on card</string>
+    <string name="pick_emoney">Choose electronic card</string>
+    <string name="search_emoney">Search electronic cards</string>
     <string name="pick_ewallet">Choose e-wallet</string>
     <string name="pick_bank">Choose bank</string>
     <string name="pick_cash">Cash wallet</string>
@@ -299,4 +309,45 @@
     <string name="form_add_item">Add item</string>
     <string name="form_add_location">Add location</string>
     <string name="form_add_note">Add note</string>
+
+    <!-- Subscriptions -->
+    <string name="subs_total_monthly">Per month</string>
+    <string name="subs_add">Add subscription</string>
+    <string name="subs_edit">Edit subscription</string>
+    <string name="subs_empty_title">No subscriptions yet</string>
+    <string name="subs_empty_message">List what you pay for again and again to see the monthly total.</string>
+    <string name="subs_name">Name, e.g. Netflix</string>
+    <string name="subs_amount">Price</string>
+    <string name="subs_weekly">Weekly</string>
+    <string name="subs_monthly">Monthly</string>
+    <string name="subs_yearly">Yearly</string>
+    <string name="subs_next_due">Next bill</string>
+    <string name="subs_paid_from">Paid from</string>
+    <string name="subs_no_wallet">Not chosen</string>
+    <string name="subs_clear_wallet">Clear account</string>
+    <string name="subs_today">Today</string>
+    <string name="subs_tomorrow">Tomorrow</string>
+    <string name="subs_in_days">In %d days</string>
+    <string name="subs_save">Save</string>
+    <string name="subs_delete">Delete subscription</string>
+    <string name="subs_delete_message">%s will be removed from the list.</string>
+    <string name="subs_need_name">Give it a name</string>
+    <string name="subs_need_amount">Enter the price</string>
+    <string name="mine_section_cards">Cards</string>
+    <string name="subs_title">Subscriptions</string>
+    <string name="subs_per_month">%s/mo</string>
+    <string name="mine_add_title">Add</string>
+    <string name="mine_add_card">Card or account</string>
+    <string name="mine_add_subscription">Subscription</string>
+    <string name="mine_add_card_hint">Bank, e-wallet or cash</string>
+    <string name="mine_add_subscription_hint">Netflix, Spotify, etc.</string>
+    <string name="subs_pay">Mark as paid</string>
+    <string name="subs_history">Payment history</string>
+    <string name="subs_history_none">No payments yet</string>
+    <string name="subs_history_empty">Payments for this subscription will show up here.</string>
+    <string name="subs_pay_title">Record this payment?</string>
+    <string name="subs_pay_message">%1$s from %2$s will be recorded as an expense.</string>
+    <string name="subs_pay_last">Last recorded on %1$s.</string>
+    <string name="subs_pay_confirm">Record</string>
+    <string name="subs_due_on">Due %1$s</string>
 </resources>

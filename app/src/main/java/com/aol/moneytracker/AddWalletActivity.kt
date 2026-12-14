@@ -13,6 +13,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import com.aol.moneytracker.presentation.components.CardDesigns
 import com.aol.moneytracker.presentation.screens.wallet.AddWalletScreen
 import com.aol.moneytracker.presentation.screens.wallet.WalletStateHolder
 import com.aol.moneytracker.presentation.screens.wallet.toDomainWallet
@@ -75,6 +76,7 @@ class AddWalletActivity : ComponentActivity() {
                                             }
                                         }
                                         if (result.isSuccess) {
+                                            pruneCardImages(app)
                                             finish()
                                         } else {
                                             isSaving = false
@@ -97,6 +99,7 @@ class AddWalletActivity : ComponentActivity() {
                                             }
                                         }
                                         if (result.getOrDefault(false)) {
+                                            pruneCardImages(app)
                                             finish()
                                         } else {
                                             isDeleting = false
@@ -113,6 +116,13 @@ class AddWalletActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private suspend fun pruneCardImages(app: MoneyTrackerApp) = withContext(Dispatchers.IO) {
+        runCatching {
+            val inUse = app.walletRepository.getWalletsWithBalance().map { it.wallet.cardDesign }
+            CardDesigns.prune(app, inUse)
         }
     }
 

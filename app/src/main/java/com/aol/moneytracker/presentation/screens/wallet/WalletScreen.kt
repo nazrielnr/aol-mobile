@@ -34,7 +34,8 @@ data class WalletItem(
     val customType: String? = null,
     val customAccountNumber: String? = null,
     val showCategoryOnCard: Boolean = true,
-    val showAccountNumberOnCard: Boolean = true
+    val showAccountNumberOnCard: Boolean = true,
+    val cardDesign: String? = null
 )
 
 fun WalletWithBalance.toWalletItem(context: Context): WalletItem {
@@ -56,7 +57,8 @@ fun WalletWithBalance.toWalletItem(context: Context): WalletItem {
         customType = wallet.customType,
         customAccountNumber = wallet.customAccountNumber,
         showCategoryOnCard = wallet.showCategoryOnCard,
-        showAccountNumberOnCard = wallet.showAccountNumberOnCard
+        showAccountNumberOnCard = wallet.showAccountNumberOnCard,
+        cardDesign = wallet.cardDesign
     )
 }
 
@@ -75,7 +77,8 @@ fun WalletItem.toDomainWallet(): Wallet = Wallet(
     showCategoryOnCard = showCategoryOnCard,
     showAccountNumberOnCard = showAccountNumberOnCard,
     sortOrder = 0,
-    createdAt = 0L
+    createdAt = 0L,
+    cardDesign = cardDesign
 )
 
 private fun defaultNameResFor(providerKey: String): Int = when (providerKey.trim().lowercase()) {

@@ -9,10 +9,13 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.aol.moneytracker.data.local.dao.CapturedNotificationDao
+import com.aol.moneytracker.data.local.dao.SubscriptionDao
 import com.aol.moneytracker.data.local.dao.TransactionCandidateDao
 import com.aol.moneytracker.data.local.dao.TransactionDao
 import com.aol.moneytracker.data.local.dao.WalletDao
 import com.aol.moneytracker.data.local.entity.CapturedNotificationEntity
+import com.aol.moneytracker.data.local.entity.SubscriptionEntity
+import com.aol.moneytracker.data.local.entity.SubscriptionPaymentEntity
 import com.aol.moneytracker.data.local.entity.TransactionCandidateEntity
 import com.aol.moneytracker.data.local.entity.TransactionEntity
 import com.aol.moneytracker.data.local.entity.WalletEntity
@@ -23,9 +26,11 @@ import com.aol.moneytracker.domain.model.DefaultWallets
         TransactionEntity::class,
         WalletEntity::class,
         CapturedNotificationEntity::class,
-        TransactionCandidateEntity::class
+        TransactionCandidateEntity::class,
+        SubscriptionEntity::class,
+        SubscriptionPaymentEntity::class
     ],
-    version = 6,
+    version = 9,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -33,6 +38,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun walletDao(): WalletDao
     abstract fun capturedNotificationDao(): CapturedNotificationDao
     abstract fun transactionCandidateDao(): TransactionCandidateDao
+    abstract fun subscriptionDao(): SubscriptionDao
 
     companion object {
         @Volatile
@@ -215,6 +221,40 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** The card picture a wallet was given; null keeps the institution's own. */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `wallets` ADD COLUMN `cardDesign` TEXT")
+            }
+        }
+
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `subscription_payments` (" +
+                        "`transactionId` INTEGER NOT NULL, " +
+                        "`subscriptionId` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`transactionId`))"
+                )
+            }
+        }
+
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `subscriptions` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`amount` INTEGER NOT NULL, " +
+                        "`cycle` TEXT NOT NULL, " +
+                        "`firstDueDay` INTEGER NOT NULL, " +
+                        "`walletId` TEXT, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
         private fun backfillWalletReferences(db: SupportSQLiteDatabase) {
             val knownWalletIds = DefaultWallets.all.map { it.id }.toSet()
             db.query(
@@ -279,7 +319,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "money_tracker.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                     .addCallback(SeedDataCallback())
                     .build()
                     .also { INSTANCE = it }

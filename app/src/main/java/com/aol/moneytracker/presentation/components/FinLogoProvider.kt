@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +67,7 @@ enum class FinCategory(
 ) {
     BANK("bank-logo", R.string.wallet_bca_type),
     EWALLET("e-wallet", R.string.wallet_gopay_type),
+    EMONEY(null, R.string.wallet_emoney_type),
     CASH(null, R.string.wallet_cash_type)
 }
 
@@ -84,6 +86,7 @@ data class FinInstitution(
         get() = when (category) {
             FinCategory.BANK -> Icons.Default.AccountBalance
             FinCategory.EWALLET -> Icons.Default.Payments
+            FinCategory.EMONEY -> Icons.Default.CreditCard
             FinCategory.CASH -> Icons.Default.AccountBalanceWallet
         }
 }
@@ -97,7 +100,9 @@ data class ExtractedFinIcon(
     val iconBounds: RectF,
     val layers: List<IconPathLayer>,
     val isWordmarkOnly: Boolean,
-    val needsLightBorderInLightMode: Boolean
+    val needsLightBorderInLightMode: Boolean,
+    /** How much of the badge the mark spans, when the usual share does not suit it. */
+    val contentFraction: Float? = null
 ) {
     fun brandColor(isDark: Boolean): Color {
         val lum = primaryBrandColor.luminance()
@@ -137,6 +142,96 @@ data class IconPathLayer(
 object SvgIconExtractor {
 
     private val cache = ConcurrentHashMap<String, ExtractedFinIcon>()
+
+    /**
+     * Logos that come apart when an icon mark is cut out of them, so they are drawn whole on their
+     * own brand colour. [recolor] swaps the inks that would sink into it, and [keep] picks the paths
+     * of the emblem, given each path's bounds and the width of the logo.
+     */
+    private class AsDrawn(
+        val fraction: Float,
+        background: Long,
+        recolor: Map<Long, Long> = emptyMap(),
+        /** Shapes reaching below this share of the logo's height are its lettering. */
+        val emblemBottom: Float? = null,
+        /** Changes the ink of single shapes, given their bounds and the logo's height; null drops one. */
+        val retouch: (Int, RectF, Float) -> Int? = { ink, _, _ -> ink },
+        val keep: (RectF, Float) -> Boolean = { _, _ -> true }
+    ) {
+        val background = Color(background)
+        val recolor = recolor.entries.associate { it.key.toInt() to it.value.toInt() }
+    }
+
+    private const val WHITE = 0xFFFFFFFF
+
+    private val asDrawn = mapOf(
+        "allo" to AsDrawn(0.68f, 0xFF262626, mapOf(0xFF282828 to WHITE)),
+        "danamon" to AsDrawn(0.78f, 0xFF0F2A4D, mapOf(0xFF046148 to WHITE)),
+        "muamalat" to AsDrawn(0.64f, 0xFF4B1265) { path, width -> path.left < width * 0.15f },
+        "ocbc-nisp" to AsDrawn(0.64f, 0xFFD10A10, mapOf(0xFFD10A10 to WHITE), emblemBottom = 0.8f),
+        // The white panel is part of the Flazz mark. The halo cut out around the bolt would show as a
+        // blob on the badge, and the waves above the panel need to be white to be seen.
+        "bca-flazz" to AsDrawn(0.76f, 0xFF0061BC, retouch = { ink, path, height ->
+            when {
+                ink == WHITE.toInt() && path.top < height * 0.15f -> null
+                path.top < height * 0.2f && ink == 0xFF0061BC.toInt() -> WHITE.toInt()
+                else -> ink
+            }
+        }),
+        "mandiri-e-money" to AsDrawn(0.80f, 0xFF2E3191, mapOf(0xFF2E3191 to WHITE)),
+        "bri-brizzi" to AsDrawn(0.76f, 0xFF29458F, mapOf(0xFF29458F to WHITE)),
+        // Its drop shadow and white edging only smear at this size, so they sink into the badge.
+        "bni-tapcash" to AsDrawn(
+            0.84f, 0xFF005E6A,
+            mapOf(0xFF231C18 to 0xFF005E6A, WHITE to 0xFF005E6A, 0xFFFFFFFE to 0xFF005E6A, 0xFFEE7229 to WHITE)
+        ),
+        "jakcard" to AsDrawn(0.74f, 0xFFE71722, mapOf(0xFF241F1F to WHITE, 0xFFE71722 to WHITE))
+    )
+
+    /** The shapes of [path] that end above [limit]; their windings, and so their holes, stay. */
+    private fun contoursAbove(path: Path, limit: Float): Path {
+        val kept = Path()
+        val measure = PathMeasure(path, false)
+        do {
+            val contour = Path()
+            if (measure.getSegment(0f, measure.length, contour, true)) {
+                contour.close()
+                val bounds = RectF().also { contour.computeBounds(it, true) }
+                if (bounds.bottom <= limit) kept.addPath(contour)
+            }
+        } while (measure.nextContour())
+        return kept
+    }
+
+    private fun drawAsIs(
+        paths: List<RawSvgPath>,
+        rule: AsDrawn,
+        width: Float,
+        height: Float
+    ): ExtractedFinIcon? {
+        val parts = paths.mapNotNull { raw ->
+            val path = runCatching { PathParser.createPathFromPathData(raw.d) }.getOrNull()
+                ?.let { whole -> rule.emblemBottom?.let { contoursAbove(whole, height * it) } ?: whole }
+                ?: return@mapNotNull null
+            if (raw.isEvenOdd) path.fillType = Path.FillType.EVEN_ODD
+            val bounds = RectF().also { path.computeBounds(it, true) }
+            val ink = rule.retouch(raw.colorInt, bounds, height)
+            if (ink != null && rule.keep(bounds, width)) Triple(path, bounds, ink) else null
+        }
+        if (parts.isEmpty()) return null
+
+        val brand = parts.filterNot { isNearWhite(it.third) }
+            .maxByOrNull { it.second.width() * it.second.height() }?.third ?: parts.first().third
+        return ExtractedFinIcon(
+            badgeBackgroundColor = rule.background,
+            primaryBrandColor = Color(brand),
+            iconBounds = unionBounds(parts.map { it.second }),
+            layers = parts.map { IconPathLayer(it.first, rule.recolor[it.third] ?: it.third) },
+            isWordmarkOnly = true,
+            needsLightBorderInLightMode = false,
+            contentFraction = rule.fraction
+        )
+    }
 
     private data class UnresolvedSvgPath(
         val d: String,
@@ -262,6 +357,10 @@ object SvgIconExtractor {
         }
 
         if (rawPaths.isEmpty()) return null
+
+        asDrawn[assetPath.substringAfterLast('/').removeSuffix(".svg")]?.let {
+            return drawAsIs(rawPaths, it, svgW, svgH)
+        }
 
         // Convert raw paths into individual measured contours
         val allContours = mutableListOf<ContourData>()
@@ -644,7 +743,16 @@ object FinLogoMapping {
         "seabank",
         "blu-bca",
         "cimb-niaga",
-        "permata"
+        "permata",
+        "jenius",
+        "bnc",
+        "ocbc-nisp",
+        "danamon",
+        "btn",
+        "maybank",
+        "allo",
+        "mega",
+        "muamalat"
     )
 
     private val popularEWalletOrder = listOf(
@@ -672,6 +780,20 @@ object FinLogoMapping {
         )
     }
 
+    /** Prepaid tap cards, in the order they are offered. */
+    val eMoney: List<FinInstitution> by lazy {
+        listOf(
+            "mandiri-e-money" to "Mandiri e-money",
+            "bca-flazz" to "BCA Flazz",
+            "bri-brizzi" to "BRI Brizzi",
+            "bni-tapcash" to "BNI TapCash",
+            "jakcard" to "JakCard"
+        ).mapIndexedNotNull { rank, (slug, name) ->
+            val meta = runCatching { IdnFinLogos.get(slug) }.getOrNull() ?: return@mapIndexedNotNull null
+            FinInstitution(slug, name, FinCategory.EMONEY, meta.assetPath, true, rank)
+        }
+    }
+
     val cashInstitution = FinInstitution(
         id = "cash",
         displayName = "Dompet Tunai",
@@ -682,7 +804,7 @@ object FinLogoMapping {
     )
 
     val allInstitutions: List<FinInstitution> by lazy {
-        banks + eWallets + listOf(cashInstitution)
+        banks + eWallets + eMoney + listOf(cashInstitution)
     }
 
     private fun resolvePreferredAssetPath(meta: LogoMeta): String {
@@ -722,6 +844,7 @@ object FinLogoMapping {
     fun byCategory(category: FinCategory): List<FinInstitution> = when (category) {
         FinCategory.BANK -> banks
         FinCategory.EWALLET -> eWallets
+        FinCategory.EMONEY -> eMoney
         FinCategory.CASH -> listOf(cashInstitution)
     }
 
@@ -732,15 +855,17 @@ object FinLogoMapping {
         if (idOrName.isNullOrBlank()) return banks.firstOrNull() ?: cashInstitution
         val query = idOrName.trim().lowercase()
 
+        // 1. Direct match in loaded institutions. Ids come first, as "bni-tapcash" also reads
+        //    like cash and "bca-flazz" like BCA.
+        allInstitutions.firstOrNull {
+            it.id.equals(query, ignoreCase = true) ||
+                it.id.equals(query.substringBefore("_"), ignoreCase = true) ||
+                it.displayName.equals(query, ignoreCase = true)
+        }?.let { return it }
+
         if (query.contains("tunai") || query.contains("cash")) {
             return cashInstitution
         }
-
-        // 1. Direct match in loaded institutions
-        allInstitutions.firstOrNull {
-            it.id.equals(query, ignoreCase = true) ||
-                it.displayName.equals(query, ignoreCase = true)
-        }?.let { return it }
 
         // 2. Normalized slug / keyword match
         val stripped = query
@@ -856,7 +981,8 @@ fun FinLogoBadge(
         return
     }
 
-    val contentFraction = if (extracted.isWordmarkOnly) 0.64f else 0.58f
+    val contentFraction = extracted.contentFraction
+        ?: if (extracted.isWordmarkOnly) 0.64f else 0.58f
 
     Box(
         modifier = modifier

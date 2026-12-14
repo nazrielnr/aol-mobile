@@ -10,7 +10,7 @@
 
     <!-- Bottom Navigation & Speed Dial -->
     <string name="nav_home">Beranda</string>
-    <string name="nav_wallet">Dompet</string>
+    <string name="nav_wallet">Milikku</string>
     <string name="nav_activity">Aktivitas</string>
     <string name="nav_reports">Laporan</string>
     <string name="nav_settings">Pengaturan</string>
@@ -142,6 +142,8 @@
     <string name="wallet_new_account_initial_balance">Saldo awal</string>
     <string name="wallet_category_tab_bank">Bank</string>
     <string name="wallet_category_tab_ewallet">E-Wallet</string>
+    <string name="wallet_category_tab_emoney">Kartu Elektronik</string>
+    <string name="wallet_emoney_type">Kartu Elektronik</string>
     <string name="wallet_category_tab_cash">Tunai</string>
 
     <!-- Voice Assistant Popup (Catat Suara AI) -->
@@ -221,7 +223,15 @@
     <string name="wallet_name_optional">Nama (opsional)</string>
     <string name="wallet_custom_category_hint">Kategori sendiri</string>
     <string name="wallet_delete">Hapus akun</string>
+    <string name="wallet_design_label">Desain kartu</string>
+    <string name="wallet_design_auto">Otomatis</string>
+    <string name="wallet_design_plain">Warna polos</string>
+    <string name="wallet_design_custom">Gambar sendiri</string>
+    <string name="wallet_design_upload">Unggah gambar</string>
+    <string name="wallet_design_failed">Gambar itu tidak bisa dibuka</string>
     <string name="wallet_show_category">Tampilkan kategori di kartu</string>
+    <string name="pick_emoney">Pilih Kartu Elektronik</string>
+    <string name="search_emoney">Cari kartu elektronik</string>
     <string name="pick_ewallet">Pilih E-Wallet</string>
     <string name="pick_bank">Pilih Bank</string>
     <string name="pick_cash">Dompet Tunai</string>
@@ -299,4 +309,45 @@
     <string name="form_add_item">Tambah item</string>
     <string name="form_add_location">Tambah lokasi</string>
     <string name="form_add_note">Tambah catatan</string>
+
+    <!-- Subscriptions -->
+    <string name="subs_total_monthly">Per bulan</string>
+    <string name="subs_add">Tambah langganan</string>
+    <string name="subs_edit">Edit langganan</string>
+    <string name="subs_empty_title">Belum ada langganan</string>
+    <string name="subs_empty_message">Catat yang Anda bayar berulang untuk melihat totalnya per bulan.</string>
+    <string name="subs_name">Nama, mis. Netflix</string>
+    <string name="subs_amount">Harga</string>
+    <string name="subs_weekly">Mingguan</string>
+    <string name="subs_monthly">Bulanan</string>
+    <string name="subs_yearly">Tahunan</string>
+    <string name="subs_next_due">Tagihan berikutnya</string>
+    <string name="subs_paid_from">Dibayar dari</string>
+    <string name="subs_no_wallet">Belum dipilih</string>
+    <string name="subs_clear_wallet">Kosongkan akun</string>
+    <string name="subs_today">Hari ini</string>
+    <string name="subs_tomorrow">Besok</string>
+    <string name="subs_in_days">%d hari lagi</string>
+    <string name="subs_save">Simpan</string>
+    <string name="subs_delete">Hapus langganan</string>
+    <string name="subs_delete_message">%s akan dihapus dari daftar.</string>
+    <string name="subs_need_name">Isi namanya</string>
+    <string name="subs_need_amount">Isi harganya</string>
+    <string name="mine_section_cards">Kartu</string>
+    <string name="subs_title">Langganan</string>
+    <string name="subs_per_month">%s/bln</string>
+    <string name="mine_add_title">Tambah</string>
+    <string name="mine_add_card">Kartu atau rekening</string>
+    <string name="mine_add_subscription">Langganan</string>
+    <string name="mine_add_card_hint">Bank, e-wallet, atau tunai</string>
+    <string name="mine_add_subscription_hint">Netflix, Spotify, dll.</string>
+    <string name="subs_pay">Tandai dibayar</string>
+    <string name="subs_history">Riwayat pembayaran</string>
+    <string name="subs_history_none">Belum ada pembayaran</string>
+    <string name="subs_history_empty">Pembayaran langganan ini akan muncul di sini.</string>
+    <string name="subs_pay_title">Catat pembayaran?</string>
+    <string name="subs_pay_message">%1$s dari %2$s akan dicatat sebagai pengeluaran.</string>
+    <string name="subs_pay_last">Terakhir dicatat %1$s.</string>
+    <string name="subs_pay_confirm">Catat</string>
+    <string name="subs_due_on">Jatuh tempo %1$s</string>
 </resources>

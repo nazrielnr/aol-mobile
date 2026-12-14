@@ -18,7 +18,9 @@ data class Wallet(
     val showAccountNumberOnCard: Boolean = true,
     val isBalanceHidden: Boolean = false,
     val sortOrder: Int = 0,
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    /** How the card looks; see `CardDesigns`. Null follows the institution. */
+    val cardDesign: String? = null
 )
 
 /**

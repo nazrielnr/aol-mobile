@@ -32,6 +32,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,6 +44,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import com.aol.moneytracker.R
 import com.aol.moneytracker.presentation.components.FinCategory
 import com.aol.moneytracker.presentation.components.FinInstitution
@@ -63,6 +66,7 @@ import com.aol.moneytracker.presentation.components.ListTextRow
 import com.aol.moneytracker.presentation.components.FormIcon
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Sell
+import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Payments
 import com.aol.moneytracker.presentation.components.SheetGroup
 import com.aol.moneytracker.presentation.components.SheetRow
@@ -150,6 +154,9 @@ fun AddWalletScreen(
         mutableStateOf(initialWallet?.showCategoryOnCard ?: true)
     }
 
+    var cardDesign by rememberSaveable(initialWallet?.id) { mutableStateOf(initialWallet?.cardDesign) }
+    var isDesignSheetOpen by remember { mutableStateOf(false) }
+
     val parsedBalance = CurrencyFormatter.parseAmount(rawBalance)
     val listState = rememberLazyListState()
 
@@ -182,7 +189,8 @@ fun AddWalletScreen(
                             balance = parsedBalance,
                             customName = customWalletName,
                             customType = resolvedCategory,
-                            showCategoryOnCard = showCategoryOnCard
+                            showCategoryOnCard = showCategoryOnCard,
+                            cardDesign = cardDesign
                         )
                     )
                 } else {
@@ -198,7 +206,8 @@ fun AddWalletScreen(
                             icon = selectedInstitution.fallbackIcon,
                             customName = customWalletName,
                             customType = resolvedCategory,
-                            showCategoryOnCard = showCategoryOnCard
+                            showCategoryOnCard = showCategoryOnCard,
+                            cardDesign = cardDesign
                         )
                     )
                 }
@@ -219,15 +228,19 @@ fun AddWalletScreen(
                     bankName = officialBankName,
                     accountType = resolvedCategory,
                     balance = parsedBalance,
-                    showCategoryOnCard = showCategoryOnCard
+                    showCategoryOnCard = showCategoryOnCard,
+                    design = cardDesign
                 )
             }
 
             item {
-                val types = listOf(FinCategory.BANK, FinCategory.EWALLET, FinCategory.CASH)
+                val types = listOf(
+                    FinCategory.BANK, FinCategory.EWALLET, FinCategory.EMONEY, FinCategory.CASH
+                )
                 val labels = listOf(
                     stringResource(R.string.wallet_category_tab_bank),
                     stringResource(R.string.wallet_category_tab_ewallet),
+                    stringResource(R.string.wallet_category_tab_emoney),
                     stringResource(R.string.wallet_category_tab_cash)
                 )
                 Box(modifier = Modifier.padding(horizontal = 20.dp)) {
@@ -251,7 +264,10 @@ fun AddWalletScreen(
                             text = labels[index],
                             style = MaterialTheme.typography.labelLarge,
                             color = color,
-                            maxLines = 1
+                            // "Kartu Elektronik" needs a second line in its quarter of the switcher.
+                            maxLines = 2,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 16.sp
                         )
                     }
                 }
@@ -269,17 +285,28 @@ fun AddWalletScreen(
                     if (hasInstitution) {
                         ListRow(
                             title = selectedInstitution.displayName,
-                            subtitle = stringResource(R.string.wallet_config_provider_label),
+                            subtitle = stringResource(
+                                if (activeCategoryTab == FinCategory.EMONEY) R.string.wallet_emoney_type
+                                else R.string.wallet_config_provider_label
+                            ),
                             last = false,
                             leading = { FinLogoCircleBadge(idOrName = selectedInstitution.id, size = 44.dp) },
                             onClick = { isInstitutionSelectorOpen = true }
                         )
                     }
+                    ListRow(
+                        title = cardDesignName(cardDesign, selectedInstitution.id),
+                        subtitle = stringResource(R.string.wallet_design_label),
+                        first = !hasInstitution,
+                        last = false,
+                        leading = { FormIcon(Icons.Outlined.CreditCard) },
+                        onClick = { isDesignSheetOpen = true }
+                    )
                     ListTextRow(
                         value = walletName,
                         onValueChange = { walletName = it },
                         icon = Icons.Outlined.Edit,
-                        first = !hasInstitution,
+                        first = false,
                         last = false,
                         placeholder = stringResource(R.string.wallet_name_optional)
                     )
@@ -401,6 +428,15 @@ fun AddWalletScreen(
         )
     }
 
+    if (isDesignSheetOpen) {
+        CardDesignSheet(
+            selected = cardDesign,
+            providerKey = selectedInstitution.id,
+            onSelect = { cardDesign = it },
+            onDismiss = { isDesignSheetOpen = false }
+        )
+    }
+
     // Bottom Modal Selector for Kategori Akun
     if (isAccountCategorySheetOpen) {
         StandardModalBottomSheet(
@@ -444,7 +480,8 @@ private fun LiveWalletPreviewCard(
     bankName: String,
     accountType: String,
     balance: Long,
-    showCategoryOnCard: Boolean
+    showCategoryOnCard: Boolean,
+    design: String?
 ) {
     // The same card as in the wallet.
     WalletPass(
@@ -452,6 +489,8 @@ private fun LiveWalletPreviewCard(
         title = customWalletName ?: bankName,
         balance = com.aol.moneytracker.util.BalanceVisibility.format(balance),
         footerEnd = accountType.takeIf { showCategoryOnCard && it.isNotBlank() },
+        design = design,
+        name = customWalletName,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)

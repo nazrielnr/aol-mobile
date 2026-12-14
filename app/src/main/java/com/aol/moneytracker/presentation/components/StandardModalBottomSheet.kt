@@ -575,6 +575,7 @@ fun FinInstitutionSelectorSheet(
     val sheetTitle = when (category) {
         FinCategory.EWALLET -> stringResource(R.string.pick_ewallet)
         FinCategory.BANK -> stringResource(R.string.pick_bank)
+        FinCategory.EMONEY -> stringResource(R.string.pick_emoney)
         FinCategory.CASH -> stringResource(R.string.pick_cash)
     }
 
@@ -605,11 +606,13 @@ fun FinInstitutionSelectorSheet(
                         ListTextRow(
                             value = query,
                             onValueChange = { query = it },
-                            placeholder = if (category == FinCategory.EWALLET) {
-                                stringResource(R.string.search_ewallet)
-                            } else {
-                                stringResource(R.string.search_bank)
-                            },
+                            placeholder = stringResource(
+                                when (category) {
+                                    FinCategory.EWALLET -> R.string.search_ewallet
+                                    FinCategory.EMONEY -> R.string.search_emoney
+                                    else -> R.string.search_bank
+                                }
+                            ),
                             icon = Icons.Default.Search
                         )
                     }

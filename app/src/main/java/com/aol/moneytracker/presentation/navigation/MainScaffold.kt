@@ -102,7 +102,7 @@ import com.aol.moneytracker.presentation.screens.home.HomeViewModel
 import com.aol.moneytracker.presentation.screens.stats.StatsScreen
 import com.aol.moneytracker.presentation.screens.stats.StatsViewModel
 import com.aol.moneytracker.presentation.screens.wallet.TransactionWalletMeta
-import com.aol.moneytracker.presentation.screens.wallet.WalletScreen
+import com.aol.moneytracker.presentation.screens.mine.MineScreen
 import com.aol.moneytracker.presentation.screens.wallet.WalletStateHolder
 import com.aol.moneytracker.presentation.screens.wallet.bankWithCustomBracket
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
@@ -281,7 +281,7 @@ fun MainScaffold(
                             }
                             1 -> {
                                 val walletData by homeViewModel.uiState.collectAsState()
-                                WalletScreen(
+                                MineScreen(
                                     transactions = walletData.allTransactions,
                                     isActive = pagerState.currentPage == 1,
                                     onCardOpenChange = { isWalletCardOpen = it },
