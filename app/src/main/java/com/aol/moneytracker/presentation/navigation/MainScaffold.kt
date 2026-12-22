@@ -177,10 +177,22 @@ fun MainScaffold(
             ?: MonthPeriodOptions.ALL_PERIODS_KEY
     }
 
+    // Home follows the chosen month too; null stands for every period.
+    LaunchedEffect(selectedMonthKey) {
+        homeViewModel.setPeriod(
+            selectedMonthKey.takeIf { it != MonthPeriodOptions.ALL_PERIODS_KEY }?.let { YearMonth.parse(it) }
+        )
+    }
+
     fun triggerOption(index: Int) {
         when (index) {
             0 -> {
-                isVoicePopupOpen = true
+                // Like the other two: without an account there is nowhere to book what is said.
+                if (WalletStateHolder.isLoaded && WalletStateHolder.wallets.isEmpty()) {
+                    com.aol.moneytracker.AddWalletActivity.start(context)
+                } else {
+                    isVoicePopupOpen = true
+                }
             }
             1 -> {
                 if (WalletStateHolder.isLoaded && WalletStateHolder.wallets.isEmpty()) {

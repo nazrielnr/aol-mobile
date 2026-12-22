@@ -124,4 +124,41 @@ class LocalAssistantTest {
         assertEquals(18, cal.get(java.util.Calendar.HOUR_OF_DAY))
         assertEquals(45, cal.get(java.util.Calendar.MINUTE))
     }
+
+    @Test
+    fun `buying a gift is spending`() {
+        val d = LocalAssistant.parseTransactions("beli hadiah ulang tahun 100 ribu", data).single()
+        assertEquals(TransactionType.EXPENSE, d.type)
+        assertEquals(100_000L, d.amount)
+    }
+
+    @Test
+    fun `receiving a gift or cashback is still income`() {
+        listOf("dapat hadiah 100 ribu", "cashback 5 ribu", "dapat cashback bayar gopay 5 ribu").forEach { said ->
+            assertEquals(said, TransactionType.INCOME, LocalAssistant.parseTransactions(said, data).single().type)
+        }
+    }
+
+    @Test
+    fun `a total discount below the total is not the amount paid`() {
+        val ocr = """
+            TOKO MAJU
+            Beras | 60.000
+            Total | 55.000
+            Tunai | 60.000
+            Total Diskon | 5.000
+        """.trimIndent()
+        assertEquals(55_000L, ReceiptParser.parse(ocr, data)!!.amount)
+    }
+
+    @Test
+    fun `the total after discount is the amount paid`() {
+        val ocr = """
+            TOKO MAJU
+            Beras | 60.000
+            Total | 60.000
+            Total setelah diskon | 55.000
+        """.trimIndent()
+        assertEquals(55_000L, ReceiptParser.parse(ocr, data)!!.amount)
+    }
 }

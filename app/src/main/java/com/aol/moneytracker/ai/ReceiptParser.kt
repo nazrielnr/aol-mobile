@@ -18,6 +18,9 @@ object ReceiptParser {
         "kembali", "kembalian", "change", "bayar", "dibayar", "payment", "debit", "kredit", "credit", "qris", "dpp",
         "total", "jumlah", "tagihan", "item", "qty", "telp", "tel", "npwp", "kasir", "cashier", "member", "poin", "point"
     )
+    /** "Total Diskon" and the like are not what was paid, but "Total setelah diskon" is. */
+    private val notPaidWords = listOf("diskon", "discount", "potongan", "hemat", "kembali")
+    private val afterDiscount = listOf("setelah", "sesudah", "after")
     private val merchantSkip = listOf("struk", "receipt", "invoice", "tanggal", "date", "alamat", "jl.", "jl ", "jalan", "kasir", "telp", "no.", "npwp", "www", "http")
 
     fun parse(ocr: String, data: FinanceSnapshot): TransactionDraft? {
@@ -34,6 +37,7 @@ object ReceiptParser {
             val lower = row.lowercase(Locale.ROOT)
             val hint = totalWords.firstOrNull { lower.contains(it) } ?: return@mapNotNull null
             if (lower.contains("sub")) return@mapNotNull null
+            if (notPaidWords.any { lower.contains(it) } && afterDiscount.none { lower.contains(it) }) return@mapNotNull null
             priceIn(row)?.let { hint to it }
         }.let { found ->
             found.firstOrNull { it.first == "grand total" || it.first == "total bayar" }?.second ?: found.lastOrNull()?.second

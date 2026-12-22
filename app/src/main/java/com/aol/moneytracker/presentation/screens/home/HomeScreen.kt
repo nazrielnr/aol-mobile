@@ -123,6 +123,7 @@ import com.aol.moneytracker.presentation.components.DayNetAmount
 import com.aol.moneytracker.presentation.components.GlobalTopBar
 import com.aol.moneytracker.presentation.components.ModernTransactionCard
 import com.aol.moneytracker.presentation.components.TransactionDetailBottomSheet
+import com.aol.moneytracker.presentation.screens.wallet.WalletStateHolder
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
 import com.aol.moneytracker.util.CurrencyFormatter
 import kotlinx.coroutines.delay
@@ -145,6 +146,8 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    // The same sum as the wallet page, so opening balances are included.
+    val totalBalance = WalletStateHolder.wallets.sumOf { it.balance }
     var transactionToDelete by remember { mutableStateOf<Transaction?>(null) }
     var selectedTransactionForDetail by remember { mutableStateOf<Transaction?>(null) }
 
@@ -406,14 +409,14 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(4.dp))
 
             AnimatedRupiahText(
-                targetValue = uiState.summary.balance,
+                targetValue = totalBalance,
                 masked = com.aol.moneytracker.util.BalanceVisibility.hidden,
-                isLoading = uiState.isLoading,
+                isLoading = !WalletStateHolder.isLoaded,
                 initialDelayMillis = 0L,
                 initialDurationMillis = InitialCountMillis,
                 style = MaterialTheme.typography.displayMedium.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (uiState.summary.balance >= 100_000_000L) 30.sp else 34.sp,
+                    fontSize = if (totalBalance >= 100_000_000L) 30.sp else 34.sp,
                     letterSpacing = (-0.5).sp,
                     fontFeatureSettings = "tnum"
                 ),

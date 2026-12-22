@@ -114,6 +114,13 @@ object LocalAssistant {
 
     private val incomeWords = Regex("""(?i)\b(gaji|gajian|salary|bonus|thr|dapat|dapet|terima|nerima|menerima|pemasukan|income|cair|jual|jualan|refund|cashback|hadiah|dividen|untung|komisi|fee)\b""")
 
+    private val spendingWords = Regex("""(?i)\b(beli|membeli|bayar|membayar|belanja|jajan)\b""")
+    private val receivingWords = Regex("""(?i)\b(gaji|gajian|salary|dapat|dapet|terima|nerima|menerima|pemasukan|income|cair)\b""")
+
+    /** "beli hadiah" spends money although "hadiah" alone is income; "dapat cashback bayar gopay" still is income. */
+    private fun soundsLikeIncome(text: String): Boolean = incomeWords.containsMatchIn(text) &&
+        (!spendingWords.containsMatchIn(text) || receivingWords.containsMatchIn(text))
+
     private val expenseKeywords: List<Pair<String, List<String>>> = listOf(
         "transport" to listOf("bensin", "pertalite", "pertamax", "solar", "parkir", "tol", "gojek", "goride", "gocar", "grab", "maxim", "ojek", "ojol", "angkot", "bus", "busway", "transjakarta", "krl", "kereta", "mrt", "lrt", "taksi", "taxi", "tiket pesawat", "servis motor", "servis mobil", "bengkel", "oli", "transport"),
         "food" to listOf("makan", "nasi", "padang", "ayam", "bakso", "mie", "mi ayam", "soto", "sate", "kopi", "teh", "es ", "jus", "boba", "susu", "roti", "kue", "snack", "jajan", "sarapan", "lunch", "dinner", "warteg", "warung", "resto", "restoran", "cafe", "kafe", "pizza", "burger", "kfc", "mcd", "starbucks", "martabak", "gorengan", "minum", "air mineral", "aqua", "gofood", "grabfood", "shopeefood", "seblak", "geprek", "pecel", "gado", "bubur", "nasgor", "indomie"),
@@ -183,8 +190,8 @@ object LocalAssistant {
                 name = if (name.isBlank()) carried else "$carried & $name"
                 carried = ""
             }
-            val isIncome = incomeWords.containsMatchIn(segment) ||
-                (pieces.isEmpty() && incomeWords.containsMatchIn(text) && found.size == all.size)
+            val isIncome = soundsLikeIncome(segment) ||
+                (pieces.isEmpty() && soundsLikeIncome(text) && found.size == all.size)
             pieces += Triple(name, found.sumOf { it.value }, if (isIncome) TransactionType.INCOME else TransactionType.EXPENSE)
         }
         if (pieces.isEmpty()) return emptyList()

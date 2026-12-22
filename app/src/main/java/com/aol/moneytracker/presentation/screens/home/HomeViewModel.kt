@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.YearMonth
 import java.time.ZoneId
 
 class HomeViewModel(
@@ -24,14 +25,23 @@ class HomeViewModel(
     private val _filter = MutableStateFlow(TransactionFilter.ALL)
     private val _searchQuery = MutableStateFlow("")
 
+    /** The month shown on Home, or null for everything. */
+    private val period = MutableStateFlow<YearMonth?>(null)
+
+    fun setPeriod(month: YearMonth?) {
+        period.value = month
+    }
+
     val uiState: StateFlow<HomeUiState> = combine(
         repository.getAllTransactions(),
-        repository.getFinancialSummary(),
+        period,
         _filter,
         _searchQuery,
         com.aol.moneytracker.util.LanguageManager.currentLanguage
-    ) { allTransactions, summary, filter, query, _ ->
-        val filtered = allTransactions.filter { item ->
+    ) { allTransactions, month, filter, query, _ ->
+        val zone = ZoneId.systemDefault()
+        val inPeriod = HomePeriod.transactionsIn(allTransactions, month, zone)
+        val filtered = inPeriod.filter { item ->
             val matchesFilter = when (filter) {
                 TransactionFilter.ALL -> true
                 TransactionFilter.EXPENSE -> item.type == TransactionType.EXPENSE
@@ -48,7 +58,6 @@ class HomeViewModel(
         }
 
         // Grouped by date first, so that each day is named once rather than once per row.
-        val zone = ZoneId.systemDefault()
         val grouped = filtered
             .groupBy { Instant.ofEpochMilli(it.dateMillis).atZone(zone).toLocalDate() }
             .values
@@ -58,7 +67,7 @@ class HomeViewModel(
             allTransactions = allTransactions,
             transactions = filtered,
             groupedTransactions = grouped,
-            summary = summary,
+            summary = HomePeriod.summaryOf(inPeriod),
             selectedFilter = filter,
             searchQuery = query,
             isLoading = false
