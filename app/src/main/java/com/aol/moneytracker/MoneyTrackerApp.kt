@@ -29,6 +29,8 @@ class MoneyTrackerApp : Application() {
         super.onCreate()
         LanguageManager.init(this)
         ThemeManager.init(this)
+        com.aol.moneytracker.ai.AiSettings.init(this)
+        com.aol.moneytracker.domain.model.CategoryStore.init(this)
         com.aol.moneytracker.util.BalanceVisibility.init(this)
         NotificationCapturePreferences.init(this)
         NotificationAccessManager.refresh(this)

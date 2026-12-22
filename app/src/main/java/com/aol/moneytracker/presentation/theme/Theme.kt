@@ -74,7 +74,13 @@ data class AppColors(
             "freelance" -> categoryFreelance
             "business" -> categoryBusiness
             "other_income", "savings" -> categorySavings
-            else -> categoryOther
+            else -> if (key.startsWith("c_")) {
+                // A category made by the user: one of the palette's colours, the same one every time.
+                listOf(
+                    categoryFood, categoryTransport, categoryShopping, categoryBills,
+                    categoryEntertainment, categoryHealth, categoryEducation
+                )[(key.hashCode() and 0x7fffffff) % 7]
+            } else categoryOther
         }
     }
 }

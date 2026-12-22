@@ -81,7 +81,7 @@ class CandidateActionReceiver : BroadcastReceiver() {
                 candidateId = candidateId,
                 walletId = wallet.id,
                 categoryId = categoryId,
-                categoryName = strings.getString(Category.getCategoryNameRes(categoryId))
+                categoryName = Category.displayName(strings, categoryId)
             )
         )
         if (result is CandidateConfirmationResult.Confirmed) {

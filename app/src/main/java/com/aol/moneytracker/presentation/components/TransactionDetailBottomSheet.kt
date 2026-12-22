@@ -324,7 +324,7 @@ fun TransactionDetailBottomSheet(
                     toRight = SlideAction(stringResource(R.string.action_save)) {
                         dismiss { onConfirmClick(effectiveTransaction) }
                     },
-                    toLeft = SlideAction("Edit", edit),
+                    toLeft = SlideAction("Edit", onCommit = edit),
                     description = stringResource(R.string.slide_confirm_hint),
                     surface = SheetColors.container,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
@@ -349,6 +349,38 @@ fun TransactionDetailBottomSheet(
             }
         }
     ) {
+        TransactionSheetBody(
+            effectiveTransaction = effectiveTransaction,
+            isConfirmationMode = isConfirmationMode,
+            onTypeSelected = { newType -> activeType = newType }
+        )
+    }
+}
+
+/**
+ * What a transaction sheet shows for one transaction: the hero, the account and category tiles, the time,
+ * the note, the items and the place. Shared by the single sheet and the pages of the several-at-once one.
+ */
+@Composable
+fun TransactionSheetBody(
+    effectiveTransaction: Transaction,
+    isConfirmationMode: Boolean,
+    onTypeSelected: (TransactionType) -> Unit = {}
+) {
+    val context = LocalContext.current
+    val isTransfer = effectiveTransaction.categoryId.equals("transfer", ignoreCase = true)
+    val isIncome = effectiveTransaction.type == TransactionType.INCOME
+    val incomeColor = MoneyTrackerTheme.colors.income
+    val category = Category.findCategory(effectiveTransaction.categoryId, effectiveTransaction.type)
+    val richMeta = remember(effectiveTransaction) { TransactionRichMetaCodec.resolve(effectiveTransaction) }
+    val transferInfo = if (isTransfer) TransactionWalletMeta.resolveTransfer(context, effectiveTransaction) else null
+    val walletInfo = if (!isTransfer) TransactionWalletMeta.resolveNormal(context, effectiveTransaction) else null
+    val accentColor = when {
+        isTransfer -> MaterialTheme.colorScheme.primary
+        isIncome -> incomeColor
+        else -> MaterialTheme.colorScheme.error
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val openMaps: (TransactionLocationData) -> Unit = { loc ->
             val uri = Uri.parse("geo:${loc.latitude},${loc.longitude}?q=${Uri.encode(loc.placeName)}")
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
@@ -363,8 +395,7 @@ fun TransactionDetailBottomSheet(
         if (isConfirmationMode && !isTransfer) {
             SegmentedTypeSwitch(
                 selectedType = effectiveTransaction.type,
-                onTypeSelected = { newType -> activeType = newType },
-                modifier = modifier
+                onTypeSelected = onTypeSelected
             )
         }
 
@@ -408,7 +439,7 @@ fun TransactionDetailBottomSheet(
                 }
                 val categoryColor = getCategoryColor(category.id)
                 PickTile(
-                    title = stringResource(category.nameRes),
+                    title = category.label(),
                     subtitle = stringResource(R.string.detail_label_category),
                     leading = {
                         Box(
@@ -741,6 +772,10 @@ fun TransactionConfirmationBottomSheet(
     type: TransactionType,
     categoryId: String,
     note: String = "",
+    walletId: String? = null,
+    toWalletId: String? = null,
+    dateMillis: Long? = null,
+    sheetTitle: String? = null,
     onDismiss: () -> Unit,
     onRetryClick: (() -> Unit)? = null,
     onEditDetails: (Transaction) -> Unit,
@@ -748,11 +783,13 @@ fun TransactionConfirmationBottomSheet(
 ) {
     val context = LocalContext.current
     WalletStateHolder.ensureInitialized(context)
-    val primaryWallet = WalletStateHolder.wallets.firstOrNull()
+    val chosenWallet = WalletStateHolder.wallets.firstOrNull { it.id == walletId }
+        ?: WalletStateHolder.wallets.firstOrNull()
     val category = Category.findCategory(categoryId, type)
-    val localizedCatName = stringResource(category.nameRes)
+    val localizedCatName = category.label()
+    val shownAt = remember(dateMillis) { dateMillis ?: System.currentTimeMillis() }
 
-    val previewTransaction = remember(title, amount, type, categoryId, note, primaryWallet, localizedCatName) {
+    val previewTransaction = remember(title, amount, type, categoryId, note, chosenWallet, toWalletId, shownAt, localizedCatName) {
         Transaction(
             id = 0L,
             title = title,
@@ -760,9 +797,10 @@ fun TransactionConfirmationBottomSheet(
             type = type,
             categoryId = categoryId,
             categoryName = localizedCatName,
-            dateMillis = System.currentTimeMillis(),
+            dateMillis = shownAt,
             note = note,
-            walletId = primaryWallet?.id
+            walletId = chosenWallet?.id,
+            toWalletId = if (categoryId.equals("transfer", true)) toWalletId else null
         )
     }
 
@@ -770,6 +808,7 @@ fun TransactionConfirmationBottomSheet(
         transaction = previewTransaction,
         onDismiss = onDismiss,
         isConfirmationMode = true,
+        sheetTitle = sheetTitle,
         onRetryClick = onRetryClick,
         onEditClick = { updatedTx -> onEditDetails(updatedTx) },
         onConfirmClick = { updatedTx -> onConfirmSave(updatedTx) }

@@ -110,7 +110,6 @@ import com.aol.moneytracker.util.AppLanguage
 import com.aol.moneytracker.util.LanguageManager
 import com.aol.moneytracker.util.MonthPeriodOption
 import com.aol.moneytracker.util.MonthPeriodOptions
-import com.aol.moneytracker.util.VoiceParser
 import kotlinx.coroutines.launch
 import java.time.YearMonth
 import java.time.ZoneId
@@ -430,37 +429,7 @@ fun MainScaffold(
             VoiceAssistantPopupOverlay(
                 visible = isVoicePopupOpen,
                 backdrop = backdrop,
-                onDismiss = { isVoicePopupOpen = false },
-                onConfirmVoiceResult = { confirmedTx, openEditor ->
-                    isVoicePopupOpen = false
-                    if (openEditor || confirmedTx.amount <= 0L) {
-                        com.aol.moneytracker.AddTransactionActivity.startCreate(
-                            context = context,
-                            initialTitle = confirmedTx.title,
-                            initialAmount = confirmedTx.amount,
-                            initialType = confirmedTx.type,
-                            initialCategoryId = confirmedTx.categoryId,
-                            initialNote = confirmedTx.note
-                        )
-                    } else {
-                        homeViewModel.addTransaction(confirmedTx) { success ->
-                            if (success) {
-                                WalletStateHolder.applyTransactionEffect(context, confirmedTx)
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar(
-                                        context.getString(R.string.snackbar_transaction_saved, confirmedTx.title)
-                                    )
-                                }
-                            } else {
-                                Toast.makeText(
-                                    context,
-                                    R.string.error_transaction_save_failed,
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }
-                    }
-                }
+                onDismiss = { isVoicePopupOpen = false }
             )
         }
     }

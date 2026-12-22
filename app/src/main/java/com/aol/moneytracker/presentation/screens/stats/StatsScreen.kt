@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.stats
 
+import com.aol.moneytracker.presentation.components.categoryLabel
 import com.aol.moneytracker.presentation.components.SmoothShape
 import com.aol.moneytracker.presentation.components.HeaderHeight
 import com.aol.moneytracker.presentation.components.ControlHeight
@@ -375,7 +376,7 @@ private fun ChartCard(
     modifier: Modifier = Modifier
 ) {
     val otherId = if (isExpense) "other_expense" else "other_income"
-    val otherName = stringResource(Category.getCategoryNameRes(otherId))
+    val otherName = categoryLabel(otherId)
     val slices = remember(categories, otherId, otherName) {
         if (categories.size <= MaxSlices) {
             categories
@@ -447,7 +448,7 @@ private fun ChartFigure(selected: CategoryStat?, total: Long, isExpense: Boolean
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = if (selected != null) {
-                stringResource(Category.getCategoryNameRes(selected.categoryId)) +
+                categoryLabel(selected.categoryId) +
                     " · " + formatPercent(selected.percentageOfTotal)
             } else {
                 stringResource(
@@ -626,7 +627,7 @@ private fun BarChart(
                     Spacer(Modifier.height(8.dp))
                     Icon(
                         imageVector = getCategoryIcon(Category.findCategory(stat.categoryId, type).iconKey),
-                        contentDescription = stringResource(Category.getCategoryNameRes(stat.categoryId)),
+                        contentDescription = categoryLabel(stat.categoryId),
                         tint = color,
                         modifier = Modifier
                             .size(18.dp)
@@ -706,7 +707,7 @@ private fun CategoryRow(
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = stringResource(Category.getCategoryNameRes(stat.categoryId)),
+                        text = categoryLabel(stat.categoryId),
                         style = MaterialTheme.typography.bodyLarge.copy(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp

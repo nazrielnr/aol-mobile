@@ -39,7 +39,11 @@ class VoiceWaveState(
     /** 0 while the droplet hangs in place, 1 once it has flown off the top. */
     val lift: Float = 0f,
     /** The droplet's centre in pixels, measured from the top of the panel. */
-    val dropY: Float = 0f
+    val dropY: Float = 0f,
+    /** How far the droplet has stretched to each side to carry words, in pixels; 0 for the round droplet. */
+    val pill: Float = 0f,
+    /** Scales the droplet; it shrinks to nothing when the panel closes into the top corner. */
+    val dropScale: Float = 1f
 )
 
 /**
@@ -109,7 +113,8 @@ private fun DrawScope.drawVoiceGlass(
     shader.setFloatUniform("uLight", if (isDark) 0f else 1f)
     shader.setFloatUniform("uMorph", state.morph)
     shader.setFloatUniform("uLift", state.lift)
-    shader.setFloatUniform("uDrop", size.width / 2f, state.dropY - voiceDropRise(state), VoiceDropRadius.toPx())
+    shader.setFloatUniform("uDrop", size.width / 2f, state.dropY - voiceDropRise(state), VoiceDropRadius.toPx() * state.dropScale)
+    shader.setFloatUniform("uExtra", state.pill * state.dropScale)
     shader.setFloatUniform("uTop", surfaceTop.red, surfaceTop.green, surfaceTop.blue)
     shader.setFloatUniform("uBottom", surfaceBottom.red, surfaceBottom.green, surfaceBottom.blue)
     shader.setFloatUniform(
@@ -141,6 +146,7 @@ uniform float uLight;
 uniform float uMorph;
 uniform float uLift;
 uniform float3 uDrop;
+uniform float uExtra;
 uniform float3 uTop;
 uniform float3 uBottom;
 uniform float3 uColor[5];
@@ -151,8 +157,8 @@ float shapeAt(float2 p) {
     float pad = 160.0 * uDensity;
     float f = 1.3 * 6.2831853 / uSize.x;
     float wave = uSwing * (0.7 * sin(p.x * f + uPhase) + 0.3 * cos(p.x * f * 1.85 - uPhase));
-    float2 lo = mix(float2(-pad, -pad * 3.0), uDrop.xy - uDrop.z, t);
-    float2 hi = mix(float2(uSize.x + pad, uRest), uDrop.xy + uDrop.z, t);
+    float2 lo = mix(float2(-pad, -pad * 3.0), uDrop.xy - float2(uDrop.z + uExtra, uDrop.z), t);
+    float2 hi = mix(float2(uSize.x + pad, uRest), uDrop.xy + float2(uDrop.z + uExtra, uDrop.z), t);
     // The lip hangs lowest in the middle, the way water sags.
     float sag = 22.0 * uDensity * (1.0 - sin(3.14159265 * clamp(p.x / uSize.x, 0.0, 1.0)));
     hi.y += (wave - sag) * max(1.0 - t, 0.0) * max(1.0 - t, 0.0);

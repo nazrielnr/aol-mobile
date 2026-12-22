@@ -90,10 +90,24 @@ const val MaxGlassShapes = 6
 val GlassBlur = 3.dp
 val GlassMenuBlur = 4.dp
 
+/**
+ * The GPU is shared: while the voice panel is open, the glass behind it sits under a dark scrim and
+ * is hardly seen, yet each piece would still bend and blur the whole page every frame. So while
+ * this is [level] 1 the glass elsewhere is drawn as a plain body, and it flows back when voice closes.
+ */
+object GlassBudget {
+    /** 0 is the full glass, 1 the plain body; in between the two cross-fade. */
+    var level by mutableStateOf(0f)
+}
+
+/** True inside the voice panel, whose own glass is the one being looked at and stays in full. */
+val LocalGlassExempt = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 fun rememberLiquidGlassRenderer(): LiquidGlassRenderer {
     val light = MaterialTheme.colorScheme.background.luminance() >= 0.5f
-    return remember(light) { LiquidGlassRenderer(light) }
+    val exempt = LocalGlassExempt.current
+    return remember(light, exempt) { LiquidGlassRenderer(light, exempt) }
 }
 
 /**
@@ -103,7 +117,7 @@ fun rememberLiquidGlassRenderer(): LiquidGlassRenderer {
  * milkier, bends less and is drawn round with a fine slate line.
  * Needs Android 13; older versions get a plain translucent fill.
  */
-class LiquidGlassRenderer(private val light: Boolean = false) {
+class LiquidGlassRenderer(private val light: Boolean = false, private val exempt: Boolean = false) {
     private val shader: Any? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) RuntimeShader(LIQUID_GLASS_AGSL) else null
 
@@ -121,9 +135,13 @@ class LiquidGlassRenderer(private val light: Boolean = false) {
         // How far the first body reaches for the others, when it should hold back from them.
         firstMergeDistance: Float = mergeDistance
     ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val modern = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        // The plain body fades in over the full glass, so the change is never a jump.
+        val plain = if (!modern) 1f else if (exempt) 0f else GlassBudget.level
+        if (modern && plain < 1f) {
             drawLiquid(backdrop, glassLayer, originInRoot, shapes, indicator, mergeDistance, rim, glow, blur, shadow, firstMergeDistance)
-        } else {
+        }
+        if (plain > 0f) {
             (shapes + indicator).forEach {
                 val outline = RoundRect(
                     rect = it.rect,
@@ -134,7 +152,7 @@ class LiquidGlassRenderer(private val light: Boolean = false) {
                 )
                 drawPath(
                     path = Path().apply { addRoundRect(outline) },
-                    color = it.tint.copy(alpha = maxOf(it.tint.alpha, 0.94f))
+                    color = it.tint.copy(alpha = maxOf(it.tint.alpha, 0.94f) * plain)
                 )
             }
         }

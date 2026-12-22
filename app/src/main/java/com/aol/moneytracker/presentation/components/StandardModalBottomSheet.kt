@@ -43,6 +43,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -408,8 +409,19 @@ fun StandardModalBottomSheet(
                 .navigationBarsPadding()
                 .nestedScroll(sheetScrollTracker)
         ) {
+            // A footer taller than the usual one (a pager's dots above the slider) pushes the content up
+            // with it, so the last card never sits under it.
+            var footerHeightPx by remember { mutableFloatStateOf(0f) }
+            val footerClear = with(androidx.compose.ui.platform.LocalDensity.current) { footerHeightPx.toDp() } + 24.dp
             val effectiveContentPadding = if (footer != null) {
-                StandardModalSheetDefaults.ContentWithFooterPadding
+                StandardModalSheetDefaults.ContentWithFooterPadding.let {
+                    PaddingValues(
+                        start = it.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+                        end = it.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+                        top = it.calculateTopPadding(),
+                        bottom = maxOf(it.calculateBottomPadding(), footerClear)
+                    )
+                }
             } else {
                 StandardModalSheetDefaults.ContentPadding
             }
@@ -523,7 +535,7 @@ fun StandardModalBottomSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(94.dp)
+                        .height(maxOf(94.dp, footerClear))
                         .align(Alignment.BottomCenter)
                         .background(modalBottomStickyFadeScrim)
                 )
@@ -532,6 +544,7 @@ fun StandardModalBottomSheet(
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .onSizeChanged { footerHeightPx = it.height.toFloat() }
                 ) {
                     CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
                         LiquidGlassGroup { StandardModalSheetScope(state).footer() }

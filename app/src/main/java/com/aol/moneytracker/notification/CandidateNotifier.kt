@@ -551,7 +551,7 @@ class CandidateNotifier(
                 initialAmount = candidate.amount ?: 0L,
                 initialType = type,
                 initialCategoryId = categoryId,
-                initialCategoryName = context.getString(Category.getCategoryNameRes(categoryId)),
+                initialCategoryName = Category.displayName(context, categoryId),
                 initialNote = candidate.sourceLabel.orEmpty(),
                 initialDateMillis = candidate.occurredAtMillis,
                 initialWalletId = wallet?.id,

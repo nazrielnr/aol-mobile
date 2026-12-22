@@ -277,7 +277,7 @@ fun ActivityScreen(
             val matchesSearch = if (searchQuery.isBlank()) {
                 true
             } else {
-                val localizedCatName = context.getString(Category.getCategoryNameRes(tx.categoryId))
+                val localizedCatName = Category.displayName(context, tx.categoryId)
                 tx.title.contains(searchQuery, ignoreCase = true) ||
                         tx.note.contains(searchQuery, ignoreCase = true) ||
                         tx.categoryName.contains(searchQuery, ignoreCase = true) ||

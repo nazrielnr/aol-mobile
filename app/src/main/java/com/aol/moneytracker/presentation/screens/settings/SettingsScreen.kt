@@ -65,6 +65,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aol.moneytracker.BuildConfig
+import com.aol.moneytracker.ai.AiSettings
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.aol.moneytracker.R
 import com.aol.moneytracker.presentation.components.UniversalSubScreenScaffold
 import com.aol.moneytracker.presentation.theme.MoneyTrackerTheme
@@ -82,6 +88,8 @@ fun SettingsScreen(
     val context = LocalContext.current
     val currentLanguage by LanguageManager.currentLanguage.collectAsState()
     var isLanguageDialogOpen by remember { mutableStateOf(false) }
+    var isAiDialogOpen by remember { mutableStateOf(false) }
+    val aiConfig by AiSettings.config.collectAsState()
 
     val listState = rememberLazyListState()
 
@@ -111,6 +119,15 @@ fun SettingsScreen(
                         value = "${currentLanguage.flagEmoji} ${stringResource(currentLanguage.labelRes)}",
                         onClick = { isLanguageDialogOpen = true }
                     )
+                    SettingsDivider()
+                    SettingsNavigationRow(
+                        icon = Icons.Default.AutoAwesome,
+                        title = stringResource(R.string.settings_ai_title),
+                        value = stringResource(
+                            if (aiConfig.isReady) R.string.settings_ai_connected else R.string.settings_ai_offline
+                        ),
+                        onClick = { isAiDialogOpen = true }
+                    )
                 }
                 Text(
                     text = stringResource(R.string.settings_footer, BuildConfig.VERSION_NAME),
@@ -123,6 +140,10 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+
+    if (isAiDialogOpen) {
+        AiSettingsDialog(onDismiss = { isAiDialogOpen = false })
     }
 
     // Language Selection Dialog (Bahasa Indonesia vs English)
@@ -211,6 +232,73 @@ fun SettingsScreen(
             }
         )
     }
+}
+
+/** Where the assistant's LLM is: any OpenAI-compatible endpoint, its model, and the key. */
+@Composable
+private fun AiSettingsDialog(onDismiss: () -> Unit) {
+    val stored = remember { AiSettings.storedOverrides() }
+    val defaults = remember { AiSettings.defaults() }
+    var endpoint by remember { mutableStateOf(stored.first) }
+    var key by remember { mutableStateOf(stored.second) }
+    var model by remember { mutableStateOf(stored.third) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = SmoothShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = {
+            Text(
+                text = stringResource(R.string.settings_ai_title),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = endpoint,
+                    onValueChange = { endpoint = it },
+                    label = { Text(stringResource(R.string.settings_ai_endpoint)) },
+                    placeholder = { Text(defaults.baseUrl) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = model,
+                    onValueChange = { model = it },
+                    label = { Text(stringResource(R.string.settings_ai_model)) },
+                    placeholder = { Text(defaults.model) },
+                    minLines = 2,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = key,
+                    onValueChange = { key = it },
+                    label = { Text(stringResource(R.string.settings_ai_key)) },
+                    placeholder = { if (defaults.apiKey.isNotBlank()) Text("••••••••") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = stringResource(R.string.settings_ai_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                AiSettings.update(endpoint, key, model)
+                onDismiss()
+            }) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        }
+    )
 }
 
 @Composable

@@ -96,7 +96,12 @@ private const val Right = 1
 private const val Left = -1
 
 /** One of the two ways of a [SlideToConfirm]. */
-class SlideAction(val label: String, val onCommit: () -> Unit)
+class SlideAction(
+    val label: String,
+    /** The mark on the left circle; a pencil unless told otherwise. */
+    val icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    val onCommit: () -> Unit
+)
 
 /**
  * Two answers on one track, like an incoming call on iOS. A circle waits at each end: the one on the
@@ -440,7 +445,7 @@ fun SlideToConfirm(
                 }
                 if (side == Left) {
                     Icon(
-                        Icons.Outlined.Edit,
+                        leftAction.icon ?: Icons.Outlined.Edit,
                         contentDescription = null,
                         tint = markColor(side),
                         modifier = Modifier

@@ -66,6 +66,9 @@ internal fun Modifier.progressiveBlur(backdrop: GlassBackdrop): Modifier {
             val area = IntSize(ceil(size.width).toInt(), ceil(size.height).toInt())
 
             onDrawBehind {
+                // Voice is open: the page is dimmed behind it, so the header goes without its blur.
+                val fade = 1f - GlassBudget.level
+                if (fade <= 0f) return@onDrawBehind
                 // Worked out between the two boxes themselves: screen positions go stale while a
                 // sheet slides, and this box may first appear long after the backdrop was placed.
                 val source = backdrop.coordinates
@@ -81,6 +84,7 @@ internal fun Modifier.progressiveBlur(backdrop: GlassBackdrop): Modifier {
                 layer.record(size = area) {
                     translate(shift.x, shift.y) { drawLayer(backdrop.layer) }
                 }
+                layer.alpha = fade
                 drawLayer(layer)
             }
         }
@@ -105,8 +109,9 @@ half4 main(float2 xy) {
     }
     half4 sum = half4(0.0);
     float total = 0.0;
-    for (int i = -24; i <= 24; i++) {
-        float at = float(i) / 24.0;
+    // 17 taps, not 49: the blur is a smooth bell, so the extra samples only cost GPU time.
+    for (int i = -8; i <= 8; i++) {
+        float at = float(i) / 8.0;
         float weight = exp(-4.0 * at * at);
         float2 p = clamp(xy + uAxis * at * radius, float2(0.5), uSize - 0.5);
         sum += content.eval(p) * weight;

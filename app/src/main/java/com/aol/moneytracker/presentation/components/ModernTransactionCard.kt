@@ -97,7 +97,7 @@ fun ModernTransactionCard(
             ) {
                 Icon(
                     imageVector = getCategoryIcon(category.iconKey),
-                    contentDescription = stringResource(category.nameRes),
+                    contentDescription = category.label(),
                     tint = categoryColor,
                     modifier = Modifier.size(22.dp)
                 )
@@ -134,7 +134,7 @@ fun ModernTransactionCard(
                     val subtitleLabel = if (isTransfer) {
                         transferInfo?.routeLabel.orEmpty()
                     } else {
-                        stringResource(category.nameRes)
+                        category.label()
                     }
 
                     FinLogoCircleBadge(

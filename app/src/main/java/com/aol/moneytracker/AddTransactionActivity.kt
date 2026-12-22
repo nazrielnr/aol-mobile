@@ -130,6 +130,7 @@ class AddTransactionActivity : ComponentActivity() {
                                                     context = this@AddTransactionActivity,
                                                     transaction = savedTransaction
                                                 )
+                                                setResult(RESULT_OK)
                                                 finish()
                                             } else {
                                                 isSaving = false
@@ -162,6 +163,7 @@ class AddTransactionActivity : ComponentActivity() {
                                                     context = this@AddTransactionActivity,
                                                     transaction = savedTransaction.copy(id = insertedId)
                                                 )
+                                                setResult(RESULT_OK)
                                                 finish()
                                             } else {
                                                 isSaving = false
@@ -223,6 +225,24 @@ class AddTransactionActivity : ComponentActivity() {
             initialWalletId?.let { putExtra(EXTRA_WALLET_ID, it) }
             if (candidateId > 0L) putExtra(EXTRA_CANDIDATE_ID, candidateId)
         }
+
+        /** A new-transaction form filled from a draft, keeping its wallets and date. */
+        fun startCreateFrom(context: Context, transaction: Transaction) {
+            context.startActivity(intentFrom(context, transaction))
+        }
+
+        /** The same form as an intent, for a caller that waits for RESULT_OK once it is saved. */
+        fun intentFrom(context: Context, transaction: Transaction): Intent = createIntent(
+            context = context,
+            initialTitle = transaction.title,
+            initialAmount = transaction.amount,
+            initialType = transaction.type,
+            initialCategoryId = transaction.categoryId,
+            initialCategoryName = transaction.categoryName,
+            initialNote = transaction.note,
+            initialDateMillis = transaction.dateMillis,
+            initialWalletId = transaction.walletId
+        ).apply { transaction.toWalletId?.let { putExtra(EXTRA_TO_WALLET_ID, it) } }
 
         fun startCreate(
             context: Context,

@@ -1,9 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
+
+// The assistant's LLM. Any OpenAI-compatible chat endpoint works (OpenAI, Groq, OpenRouter, Ollama, …).
+// Put AI_API_KEY (and optionally AI_BASE_URL, AI_MODEL) in local.properties, which git ignores;
+// the app's Settings can override all three on the phone.
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
+}
+fun localSetting(name: String, fallback: String): String =
+    (localProperties.getProperty(name)?.trim()?.takeIf { it.isNotEmpty() } ?: fallback).replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
     namespace = "com.aol.moneytracker"
@@ -17,6 +28,10 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "AI_BASE_URL", "\"${localSetting("AI_BASE_URL", "https://api.openai.com/v1")}\"")
+        buildConfigField("String", "AI_API_KEY", "\"${localSetting("AI_API_KEY", "")}\"")
+        buildConfigField("String", "AI_MODEL", "\"${localSetting("AI_MODEL", "gpt-4o-mini")}\"")
     }
 
     buildTypes {
@@ -61,6 +76,14 @@ dependencies {
 
     // On-device OCR: no per-image API charge and receipt images stay on the phone.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+
+    // The receipt scanner's own viewfinder.
+    implementation("androidx.camera:camera-camera2:1.4.1")
+    implementation("androidx.camera:camera-lifecycle:1.4.1")
+    implementation("androidx.camera:camera-view:1.4.1")
+
+    // The shapes Material 3 Expressive's loading indicator morphs between.
+    implementation("androidx.graphics:graphics-shapes:1.0.1")
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

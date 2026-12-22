@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.notification
 
+import com.aol.moneytracker.presentation.components.categoryLabel
 import com.aol.moneytracker.presentation.components.SmoothShape
 import com.aol.moneytracker.presentation.components.EmptyStateView
 import com.aol.moneytracker.presentation.components.ControlHeight
@@ -200,7 +201,7 @@ fun CandidateReviewScreen(
                         kind = selected.kind,
                         description = selected.description
                     )
-                    val categoryName = context.getString(Category.getCategoryNameRes(categoryId))
+                    val categoryName = Category.displayName(context, categoryId)
 
                     val result = withContext(Dispatchers.IO) {
                         runCatching {
@@ -498,7 +499,7 @@ private fun CandidateConfirmSheet(
     }
 
     val categoryId = CandidateLedgerMapper.suggestedCategoryId(candidate.kind, candidate.description)
-    val categoryName = stringResource(Category.getCategoryNameRes(categoryId))
+    val categoryName = categoryLabel(categoryId)
 
     StandardModalBottomSheet(
         onDismissRequest = onDismiss,

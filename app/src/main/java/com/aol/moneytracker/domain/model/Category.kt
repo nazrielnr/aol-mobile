@@ -8,8 +8,12 @@ data class Category(
     val name: String,
     @StringRes val nameRes: Int,
     val type: TransactionType,
-    val iconKey: String
+    val iconKey: String,
+    /** Set for a category the user (or the assistant) made; the built-in ones are named by [nameRes]. */
+    val customName: String? = null
 ) {
+    val isCustom: Boolean get() = customName != null
+
     companion object {
         val EXPENSE_CATEGORIES = listOf(
             Category("food", "Makanan & Minuman", R.string.category_food, TransactionType.EXPENSE, "restaurant"),
@@ -39,9 +43,27 @@ data class Category(
             "swap_horiz"
         )
 
+        /** The categories to pick from: the built-in ones, the custom ones, and "Lainnya" last. */
+        fun expense(): List<Category> = withCustom(EXPENSE_CATEGORIES, TransactionType.EXPENSE)
+
+        fun income(): List<Category> = withCustom(INCOME_CATEGORIES, TransactionType.INCOME)
+
+        private fun withCustom(builtIn: List<Category>, type: TransactionType): List<Category> {
+            val custom = CategoryStore.customs.value.filter { it.type == type }
+            if (custom.isEmpty()) return builtIn
+            return builtIn.dropLast(1) + custom + builtIn.last()
+        }
+
+        /** The category with this id, built in or custom, or null. */
+        fun find(id: String): Category? {
+            if (id.equals("transfer", ignoreCase = true)) return TRANSFER_CATEGORY
+            return (EXPENSE_CATEGORIES + INCOME_CATEGORIES + CategoryStore.customs.value)
+                .firstOrNull { it.id.equals(id, ignoreCase = true) }
+        }
+
         fun findCategory(id: String, type: TransactionType): Category {
             if (id.equals("transfer", ignoreCase = true)) return TRANSFER_CATEGORY
-            val list = if (type == TransactionType.INCOME) INCOME_CATEGORIES else EXPENSE_CATEGORIES
+            val list = if (type == TransactionType.INCOME) income() else expense()
             return list.firstOrNull { it.id == id } ?: list.last()
         }
 
@@ -52,5 +74,9 @@ data class Category(
                 .firstOrNull { it.id.equals(id, ignoreCase = true) }
                 ?.nameRes ?: R.string.category_other
         }
+
+        /** What to call the category with this id: a custom name, or the built-in one in the app's language. */
+        fun displayName(context: android.content.Context, id: String): String =
+            find(id)?.customName ?: context.getString(getCategoryNameRes(id))
     }
 }

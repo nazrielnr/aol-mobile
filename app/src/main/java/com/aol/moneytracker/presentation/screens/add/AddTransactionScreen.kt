@@ -1,5 +1,6 @@
 package com.aol.moneytracker.presentation.screens.add
 
+import com.aol.moneytracker.presentation.components.label
 import androidx.compose.material.icons.outlined.CalendarToday
 import com.aol.moneytracker.presentation.components.SmoothShape
 import com.aol.moneytracker.presentation.components.ControlHeight
@@ -170,8 +171,8 @@ fun AddTransactionScreen(
             when {
                 isTransferMode -> "transfer"
                 !initialCategoryId.isNullOrBlank() -> initialCategoryId
-                type == TransactionType.EXPENSE -> Category.EXPENSE_CATEGORIES.first().id
-                else -> Category.INCOME_CATEGORIES.first().id
+                type == TransactionType.EXPENSE -> Category.expense().first().id
+                else -> Category.income().first().id
             }
         )
     }
@@ -249,7 +250,7 @@ fun AddTransactionScreen(
                 val plainCategoryName = if (isTransferMode) {
                     context.getString(R.string.wallet_action_transfer)
                 } else {
-                    context.getString(selectedCategory.nameRes)
+                    selectedCategory.customName ?: context.getString(selectedCategory.nameRes)
                 }
 
                 val finalTitle = if (isTransferMode && title.isBlank()) {
@@ -299,9 +300,9 @@ fun AddTransactionScreen(
                             onTypeSelected = { newType ->
                                 type = newType
                                 val defaultCat = if (newType == TransactionType.INCOME) {
-                                    Category.INCOME_CATEGORIES.first()
+                                    Category.income().first()
                                 } else {
-                                    Category.EXPENSE_CATEGORIES.first()
+                                    Category.expense().first()
                                 }
                                 selectedCategoryId = defaultCat.id
                             }
@@ -413,7 +414,7 @@ fun AddTransactionScreen(
                         )
                         val categoryColor = getCategoryColor(selectedCategory.id)
                         PickTile(
-                            title = stringResource(selectedCategory.nameRes),
+                            title = selectedCategory.label(),
                             subtitle = stringResource(R.string.add_tx_category_label),
                             leading = {
                                 Box(
@@ -573,9 +574,9 @@ fun AddTransactionScreen(
     // Modal 1: Pilih Kategori (Clean List inside StandardModalBottomSheet)
     if (isCategorySheetOpen) {
         val categories = if (type == TransactionType.INCOME) {
-            Category.INCOME_CATEGORIES
+            Category.income()
         } else {
-            Category.EXPENSE_CATEGORIES
+            Category.expense()
         }
 
         StandardModalBottomSheet(
@@ -586,7 +587,7 @@ fun AddTransactionScreen(
             SheetGroup {
                 categories.forEachIndexed { index, cat ->
                     SheetRow(
-                        title = stringResource(cat.nameRes),
+                        title = cat.label(),
                         first = index == 0,
                         last = index == categories.lastIndex,
                         selected = cat.id == selectedCategoryId,
