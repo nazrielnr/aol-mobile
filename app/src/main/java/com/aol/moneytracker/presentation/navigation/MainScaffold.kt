@@ -90,6 +90,7 @@ import androidx.compose.ui.zIndex
 import com.aol.moneytracker.R
 import com.aol.moneytracker.ReceiptCameraActivity
 import com.aol.moneytracker.SettingsActivity
+import com.aol.moneytracker.ai.AiSettings
 import com.aol.moneytracker.domain.model.Category
 import com.aol.moneytracker.domain.model.Transaction
 import com.aol.moneytracker.domain.model.TransactionType
@@ -170,17 +171,31 @@ fun MainScaffold(
     val periodOptions = monthOptions + allPeriodsOption
     val months = periodOptions.map { it.label }
     var selectedMonthKey by remember { mutableStateOf(MonthPeriodOptions.ALL_PERIODS_KEY) }
-    val selectedMonth = periodOptions.firstOrNull { it.key == selectedMonthKey }?.label
-        ?: allPeriodsOption.label
+    // A month that has dropped off the list since it was chosen counts as every period, for all tabs alike.
+    val selectedPeriod = periodOptions.firstOrNull { it.key == selectedMonthKey } ?: allPeriodsOption
+    val selectedMonth = selectedPeriod.label
     val onMonthSelected: (String) -> Unit = { chosen ->
         selectedMonthKey = periodOptions.firstOrNull { it.label == chosen }?.key
             ?: MonthPeriodOptions.ALL_PERIODS_KEY
     }
 
+    // Home follows the chosen month too; null stands for every period.
+    LaunchedEffect(selectedPeriod.key) {
+        homeViewModel.setPeriod(
+            selectedPeriod.key.takeIf { it != MonthPeriodOptions.ALL_PERIODS_KEY }?.let { YearMonth.parse(it) }
+        )
+    }
+
     fun triggerOption(index: Int) {
         when (index) {
             0 -> {
-                isVoicePopupOpen = true
+                // Without an account there is nowhere to book what is said. The AI can open one by voice,
+                // the offline parser cannot.
+                if (WalletStateHolder.isLoaded && WalletStateHolder.wallets.isEmpty() && !AiSettings.config.value.isReady) {
+                    com.aol.moneytracker.AddWalletActivity.start(context)
+                } else {
+                    isVoicePopupOpen = true
+                }
             }
             1 -> {
                 if (WalletStateHolder.isLoaded && WalletStateHolder.wallets.isEmpty()) {

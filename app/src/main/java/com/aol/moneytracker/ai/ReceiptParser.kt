@@ -18,6 +18,14 @@ object ReceiptParser {
         "kembali", "kembalian", "change", "bayar", "dibayar", "payment", "debit", "kredit", "credit", "qris", "dpp",
         "total", "jumlah", "tagihan", "item", "qty", "telp", "tel", "npwp", "kasir", "cashier", "member", "poin", "point"
     )
+    /**
+     * Rows that add up the discount or the change: "Total Diskon", "Total Anda Hemat", "Diskon Total".
+     * A total that only mentions a discount is still what was paid: "Total (Diskon 10%)", "Total setelah diskon".
+     */
+    private val notPaid = Regex(
+        """\b(?:total|jumlah)[\s|:]+(?:anda\s+)?(?:diskon|discount|potongan|hemat|kembali)|""" +
+            """^(?!.*\b(?:setelah|sesudah|stlh|after)\b).*\b(?:diskon|discount|potongan|hemat|kembali)\w*\b.*\b(?:total|jumlah)\b"""
+    )
     private val merchantSkip = listOf("struk", "receipt", "invoice", "tanggal", "date", "alamat", "jl.", "jl ", "jalan", "kasir", "telp", "no.", "npwp", "www", "http")
 
     fun parse(ocr: String, data: FinanceSnapshot): TransactionDraft? {
@@ -34,6 +42,7 @@ object ReceiptParser {
             val lower = row.lowercase(Locale.ROOT)
             val hint = totalWords.firstOrNull { lower.contains(it) } ?: return@mapNotNull null
             if (lower.contains("sub")) return@mapNotNull null
+            if (notPaid.containsMatchIn(lower)) return@mapNotNull null
             priceIn(row)?.let { hint to it }
         }.let { found ->
             found.firstOrNull { it.first == "grand total" || it.first == "total bayar" }?.second ?: found.lastOrNull()?.second

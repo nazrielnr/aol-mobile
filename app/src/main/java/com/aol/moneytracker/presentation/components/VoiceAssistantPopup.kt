@@ -311,8 +311,15 @@ fun VoiceAssistantPopupOverlay(
                     }
                     is AssistantEvent.Proposal -> {
                         changes = emptyList()
-                        drafts = event.drafts
-                        phase = VoicePhase.CONFIRM
+                        if (com.aol.moneytracker.presentation.screens.wallet.WalletStateHolder.let { it.isLoaded && it.wallets.isEmpty() }) {
+                            // Saved now it would belong to no account and never show in a balance.
+                            android.widget.Toast.makeText(context, R.string.wallet_empty_message, android.widget.Toast.LENGTH_LONG).show()
+                            com.aol.moneytracker.AddWalletActivity.start(context)
+                            onDismiss()
+                        } else {
+                            drafts = event.drafts
+                            phase = VoicePhase.CONFIRM
+                        }
                     }
                     is AssistantEvent.Changes -> {
                         drafts = emptyList()

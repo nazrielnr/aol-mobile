@@ -124,4 +124,66 @@ class LocalAssistantTest {
         assertEquals(18, cal.get(java.util.Calendar.HOUR_OF_DAY))
         assertEquals(45, cal.get(java.util.Calendar.MINUTE))
     }
+
+    @Test
+    fun `buying a gift is spending`() {
+        val d = LocalAssistant.parseTransactions("beli hadiah ulang tahun 100 ribu", data).single()
+        assertEquals(TransactionType.EXPENSE, d.type)
+        assertEquals(100_000L, d.amount)
+    }
+
+    @Test
+    fun `receiving a gift or cashback is still income`() {
+        listOf("dapat hadiah 100 ribu", "cashback 5 ribu", "dapat cashback bayar gopay 5 ribu").forEach { said ->
+            assertEquals(said, TransactionType.INCOME, LocalAssistant.parseTransactions(said, data).single().type)
+        }
+    }
+
+    @Test
+    fun `money coming back from spending is income`() {
+        listOf(
+            "refund belanja tokopedia 50 ribu", "cashback bayar gopay 5 ribu", "bonus belanja 25 ribu", "belanja dapat cashback 5 ribu"
+        ).forEach { said ->
+            assertEquals(said, TransactionType.INCOME, LocalAssistant.parseTransactions(said, data).single().type)
+        }
+    }
+
+    @Test
+    fun `a total that only mentions a discount is the amount paid`() {
+        listOf("Total (Diskon 10%)", "Total termasuk diskon", "Total stlh diskon", "Setelah diskon total").forEach { row ->
+            val ocr = "TOKO MAJU\nBeras | 60.000\nSubtotal | 60.000\n$row | 54.000\nTunai | 60.000"
+            assertEquals(row, 54_000L, ReceiptParser.parse(ocr, data)!!.amount)
+        }
+    }
+
+    @Test
+    fun `a row that adds up the discount or the change is not the amount paid`() {
+        listOf("Total Diskon", "Jumlah Potongan", "Total Anda Hemat", "Diskon Total", "Total Kembalian").forEach { row ->
+            val ocr = "TOKO MAJU\nBeras | 60.000\nTotal | 55.000\nTunai | 60.000\n$row | 5.000"
+            assertEquals(row, 55_000L, ReceiptParser.parse(ocr, data)!!.amount)
+        }
+    }
+
+    @Test
+    fun `a total discount below the total is not the amount paid`() {
+        val ocr = """
+            TOKO MAJU
+            Beras | 60.000
+            Total | 55.000
+            Tunai | 60.000
+            Total Diskon | 5.000
+        """.trimIndent()
+        assertEquals(55_000L, ReceiptParser.parse(ocr, data)!!.amount)
+    }
+
+    @Test
+    fun `the total after discount is the amount paid`() {
+        val ocr = """
+            TOKO MAJU
+            Beras | 60.000
+            Total | 60.000
+            Total setelah diskon | 55.000
+        """.trimIndent()
+        assertEquals(55_000L, ReceiptParser.parse(ocr, data)!!.amount)
+    }
 }
