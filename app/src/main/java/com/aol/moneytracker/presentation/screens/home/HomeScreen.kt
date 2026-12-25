@@ -595,7 +595,10 @@ fun HomeScreen(
                         item {
                             EmptyStateView(
                                 title = stringResource(R.string.empty_transactions_title),
-                                message = stringResource(R.string.home_empty_transactions),
+                                message = stringResource(
+                                    if (selectedMonth == allPeriodsText) R.string.home_empty_transactions
+                                    else R.string.activity_empty_period
+                                ),
                                 // Short screens leave little room between the header and the bar.
                                 topPadding = 4.dp
                             )

@@ -117,9 +117,15 @@ object LocalAssistant {
     private val spendingWords = Regex("""(?i)\b(beli|membeli|bayar|membayar|belanja|jajan)\b""")
     private val receivingWords = Regex("""(?i)\b(gaji|gajian|salary|dapat|dapet|terima|nerima|menerima|pemasukan|income|cair)\b""")
 
-    /** "beli hadiah" spends money although "hadiah" alone is income; "dapat cashback bayar gopay" still is income. */
-    private fun soundsLikeIncome(text: String): Boolean = incomeWords.containsMatchIn(text) &&
-        (!spendingWords.containsMatchIn(text) || receivingWords.containsMatchIn(text))
+    /**
+     * With both kinds of words the first one says what happened: "beli hadiah" spends money, "refund
+     * belanja" brings it back. A word for receiving settles it wherever it stands: "belanja dapat cashback".
+     */
+    private fun soundsLikeIncome(text: String): Boolean {
+        val income = incomeWords.find(text) ?: return false
+        val spending = spendingWords.find(text) ?: return true
+        return receivingWords.containsMatchIn(text) || income.range.first < spending.range.first
+    }
 
     private val expenseKeywords: List<Pair<String, List<String>>> = listOf(
         "transport" to listOf("bensin", "pertalite", "pertamax", "solar", "parkir", "tol", "gojek", "goride", "gocar", "grab", "maxim", "ojek", "ojol", "angkot", "bus", "busway", "transjakarta", "krl", "kereta", "mrt", "lrt", "taksi", "taxi", "tiket pesawat", "servis motor", "servis mobil", "bengkel", "oli", "transport"),

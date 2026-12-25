@@ -140,6 +140,31 @@ class LocalAssistantTest {
     }
 
     @Test
+    fun `money coming back from spending is income`() {
+        listOf(
+            "refund belanja tokopedia 50 ribu", "cashback bayar gopay 5 ribu", "bonus belanja 25 ribu", "belanja dapat cashback 5 ribu"
+        ).forEach { said ->
+            assertEquals(said, TransactionType.INCOME, LocalAssistant.parseTransactions(said, data).single().type)
+        }
+    }
+
+    @Test
+    fun `a total that only mentions a discount is the amount paid`() {
+        listOf("Total (Diskon 10%)", "Total termasuk diskon", "Total stlh diskon", "Setelah diskon total").forEach { row ->
+            val ocr = "TOKO MAJU\nBeras | 60.000\nSubtotal | 60.000\n$row | 54.000\nTunai | 60.000"
+            assertEquals(row, 54_000L, ReceiptParser.parse(ocr, data)!!.amount)
+        }
+    }
+
+    @Test
+    fun `a row that adds up the discount or the change is not the amount paid`() {
+        listOf("Total Diskon", "Jumlah Potongan", "Total Anda Hemat", "Diskon Total", "Total Kembalian").forEach { row ->
+            val ocr = "TOKO MAJU\nBeras | 60.000\nTotal | 55.000\nTunai | 60.000\n$row | 5.000"
+            assertEquals(row, 55_000L, ReceiptParser.parse(ocr, data)!!.amount)
+        }
+    }
+
+    @Test
     fun `a total discount below the total is not the amount paid`() {
         val ocr = """
             TOKO MAJU

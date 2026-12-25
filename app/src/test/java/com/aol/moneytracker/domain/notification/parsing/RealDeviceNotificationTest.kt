@@ -4,16 +4,28 @@ import com.aol.moneytracker.domain.model.CandidateKind
 import com.aol.moneytracker.domain.model.CapturedNotification
 import com.aol.moneytracker.domain.model.TransactionCandidate
 import com.aol.moneytracker.domain.notification.NotificationSourceRegistry
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import java.util.TimeZone
 
 /**
  * Wording copied from real KROM and GoPay notifications on a device: a
  * Rp10.000 top-up KROM -> GoPay and a Rp1.000 transfer GoPay -> KROM.
  */
 class RealDeviceNotificationTest {
+
+    // The phone these came from was on WIB, and the times in the texts are read in the phone's zone.
+    private val machineZone = TimeZone.getDefault()
+
+    @Before
+    fun useDeviceZone() = TimeZone.setDefault(TimeZone.getTimeZone("Asia/Jakarta"))
+
+    @After
+    fun restoreZone() = TimeZone.setDefault(machineZone)
 
     private val base = 1_797_251_373_000L
 
