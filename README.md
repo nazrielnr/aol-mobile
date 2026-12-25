@@ -62,7 +62,41 @@ cd aol-mobile
 
 Di PowerShell, ganti `./gradlew` dengan `.\gradlew.bat`.
 
-Build release memakai R8 dan masih ditandatangani dengan kunci debug, jadi belum untuk dirilis ke Play Store.
+Build release memakai R8. Di komputer sendiri build ini ditandatangani dengan kunci debug; kunci rilis hanya dipakai oleh workflow rilis di bawah.
+
+## CI/CD
+
+| Kapan | Yang dijalankan |
+|---|---|
+| Pull request dan push ke `master` | Unit test, lalu APK debug dan release. APK bisa diunduh dari halaman run di tab Actions selama 14 hari. |
+| Push tag `v1.2.3` | Unit test, APK release dengan kunci rilis, lalu GitHub Release. Versi aplikasi diambil dari tag. |
+
+APK release dari CI biasa memakai kunci sementara, jadi hanya untuk dicoba. Yang dibagikan ke pengguna adalah APK dari GitHub Release.
+
+**Sekali saja sebelum rilis pertama**, buat kunci rilis:
+
+```bash
+keytool -genkeypair -v -keystore release.jks -alias artha -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 release.jks    # di macOS: base64 -i release.jks
+```
+
+Lalu isi di Settings › Secrets and variables › Actions:
+
+| Secret | Isi |
+|---|---|
+| `RELEASE_KEYSTORE_BASE64` | keluaran `base64` di atas |
+| `RELEASE_KEYSTORE_PASSWORD` | kata sandi keystore |
+| `RELEASE_KEY_ALIAS` | `artha` |
+| `RELEASE_KEY_PASSWORD` | kata sandi kunci (sama dengan kata sandi keystore, kecuali dibuat berbeda) |
+
+Simpan `release.jks` dan kata sandinya di tempat aman, jangan di repo. Kalau hilang, aplikasi yang sudah terpasang tidak bisa diperbarui lagi.
+
+**Merilis versi:**
+
+```bash
+git tag v1.2.3
+git push origin v1.2.3
+```
 
 ## Izin dan data
 

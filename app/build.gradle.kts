@@ -24,8 +24,9 @@ android {
         applicationId = "com.aol.moneytracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        // The release workflow takes both from the tag.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("VERSION_NAME")?.ifBlank { null } ?: "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -34,12 +35,23 @@ android {
         buildConfigField("String", "AI_MODEL", "\"${localSetting("AI_MODEL", "gpt-4o-mini")}\"")
     }
 
+    // The real key only exists in the release workflow; everywhere else the release build uses the debug key.
+    val releaseKeystore = System.getenv("RELEASE_KEYSTORE_FILE")?.ifBlank { null }
+    if (releaseKeystore != null) {
+        signingConfigs.create("release") {
+            storeFile = file(releaseKeystore)
+            storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+            keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
             // R8 drops the thousands of unused icons and classes, which is most of what a start had to load.
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
